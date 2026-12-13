@@ -1,6 +1,6 @@
 ---  
 layout: post  
-title: '추상화'  
+title: 'Structure and Interpretation of Computer Programs'  
 author: wookje.kwon  
 comments: true  
 date: 2026-08-10 23:33  
