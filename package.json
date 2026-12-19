@@ -22,5 +22,8 @@
     "@cloudflare/workers-types": "^5.20261217.1",
     "typescript": "^7.1.2",
     "wrangler": "^4.176.0"
+  },
+  "engines": {
+    "node": ">=22.23.4"
   }
 }
