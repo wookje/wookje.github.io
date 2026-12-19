@@ -1,7 +1,18 @@
-# Cloudflare Pages 설정
-name = "wookje-blog"
-pages_build_output_dir = "./dist"
+# Cloudflare Workers (정적 파일 + 댓글 API)
+# 대시보드에서 만드는 Worker 이름이 아래 name 과 같아야 한다.
+name = "wookje-dance"
+main = "worker/index.ts"
 compatibility_date = "2026-06-01"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+# /foo/index.html 은 /foo/ 로 열린다 (Jekyll 주소 그대로)
+html_handling = "auto-trailing-slash"
+# 없는 주소는 dist/404.html
+not_found_handling = "404-page"
+# /api/* 만 Worker 코드를 실행. 나머지(블로그 페이지)는 Worker 없이 무료로 서빙
+run_worker_first = ["/api/*"]
 
 [[d1_databases]]
 binding = "DB"
@@ -9,3 +20,6 @@ database_name = "wookje-blog"
 # `npx wrangler d1 create wookje-blog` 실행 후 나오는 database_id 로 바꿔주세요
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
+
+[observability]
+enabled = true

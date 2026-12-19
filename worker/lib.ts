@@ -1,9 +1,9 @@
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
-  /** 관리자 토큰 (wrangler pages secret put ADMIN_TOKEN) */
+  /** 관리자 토큰 (wrangler secret put ADMIN_TOKEN) */
   ADMIN_TOKEN?: string;
-  /** 비밀번호/IP 해시용 서버 비밀값 (wrangler pages secret put HASH_PEPPER) */
+  /** 비밀번호/IP 해시용 서버 비밀값 (wrangler secret put HASH_PEPPER) */
   HASH_PEPPER?: string;
   /** Cloudflare Turnstile secret. 설정하면 댓글 작성 시 검증한다. */
   TURNSTILE_SECRET?: string;

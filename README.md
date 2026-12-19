@@ -1,6 +1,6 @@
 # wookje.dance
 
-[욱제 블로그](https://wookje.dance) — Astro + Cloudflare Pages + D1 (댓글)
+[욱제 블로그](https://wookje.dance) — Astro + Cloudflare Workers (정적 파일) + D1 (댓글)
 
 ## 글 쓰기
 
@@ -22,7 +22,8 @@ tags: [chat]
 ```sh
 npm install
 npm run dev        # http://localhost:4321 (댓글 API 없이 화면만)
-npm run build && npm run preview   # http://localhost:8788 (댓글 API 포함)
+npm run db:migrate:local           # 처음 한 번 (로컬 D1)
+npm run preview    # http://localhost:8787 (댓글 API 포함, .dev.vars 에 ADMIN_TOKEN/HASH_PEPPER)
 ```
 
 ## 구조
@@ -32,45 +33,55 @@ npm run build && npm run preview   # http://localhost:8788 (댓글 API 포함)
 | `src/layouts`, `src/components` | 기존 Jekyll `_layouts`, `_includes` 를 옮긴 것 (마크업 동일) |
 | `src/lib/jekyll-url.mjs` | Jekyll 퍼머링크/slug 규칙 재현 |
 | `src/plugins/rehype-rouge-like.mjs` | 코드 블록을 rouge 와 같은 클래스로 출력 (기존 monokai.css 그대로 사용) |
-| `functions/api/` | 댓글 API (Cloudflare Pages Functions) |
+| `worker/` | 댓글 API (Cloudflare Worker). `/api/*` 만 실행되고 나머지는 정적 파일 |
 | `migrations/` | D1 스키마 |
 | `src/pages/admin.astro` | 댓글 관리 페이지 `/admin/` |
 
 ## 처음 배포하기 (한 번만)
 
+Node 22.23.4 이상이 필요합니다 (`.node-version`).
+
 1. **D1 만들기**
    ```sh
+   npm install
    npx wrangler login
    npx wrangler d1 create wookje-blog
    ```
-   출력된 `database_id` 를 `wrangler.toml` 에 넣고:
+   출력된 `database_id` 를 `wrangler.toml` 에 넣고 커밋·푸시한 뒤:
    ```sh
    npm run db:migrate:remote
    ```
 
-2. **Pages 프로젝트 연결** — Cloudflare 대시보드 → Workers & Pages → Create → Pages → GitHub 저장소 연결
+2. **Worker 만들고 GitHub 연결** — 대시보드 → Workers & Pages → Create application → Import a repository → 이 저장소
+   - Project name: **`wookje-dance`** (`wrangler.toml` 의 `name` 과 같아야 함)
    - Build command: `npm run build`
-   - Build output: `dist`
-   - 브랜치에 푸시할 때마다 자동 배포됩니다. `wrangler.toml` 의 D1 바인딩이 그대로 적용됩니다.
+   - Deploy command: `npx wrangler deploy` (기본값)
+   - 만든 뒤 Settings → Build → Branch control 에서 배포할 브랜치를 고릅니다.
 
-3. **비밀값 등록** (대시보드 → 프로젝트 → Settings → Variables and Secrets, 또는 CLI)
+3. **비밀값 등록**
    ```sh
-   npx wrangler pages secret put ADMIN_TOKEN    # 관리자 토큰: 길고 무작위인 문자열
-   npx wrangler pages secret put HASH_PEPPER    # 댓글 비밀번호 해시용: 길고 무작위인 문자열
+   npx wrangler secret put ADMIN_TOKEN    # 관리자 토큰: openssl rand -hex 32
+   npx wrangler secret put HASH_PEPPER    # 댓글 비밀번호 해시용: openssl rand -hex 32
    ```
    `HASH_PEPPER` 는 한 번 정하면 바꾸지 마세요 (바꾸면 기존 댓글을 비밀번호로 지울 수 없게 됩니다).
 
 4. **(선택) 스팸 방지 Turnstile** — 대시보드 → Turnstile 에서 위젯 생성 후
    - site key → `src/data/site.ts` 의 `turnstileSiteKey`
-   - secret → `npx wrangler pages secret put TURNSTILE_SECRET`
+   - secret → `npx wrangler secret put TURNSTILE_SECRET`
 
-5. **도메인** — 프로젝트 → Custom domains → `wookje.dance` 추가.
-   루트 도메인이라 네임서버를 Cloudflare 로 옮겨야 합니다. 옮기기 전에 `*.pages.dev` 주소로 먼저 확인하세요.
-
-6. **주소 확인** — 기존 사이트와 새 사이트의 모든 주소를 비교:
+5. **주소 확인** — `*.workers.dev` 주소에서 기존 사이트와 모든 주소를 비교:
    ```sh
-   node scripts/compare-sitemap.mjs https://wookje.dance https://<프로젝트>.pages.dev
+   node scripts/compare-sitemap.mjs https://wookje.dance https://wookje-dance.<계정>.workers.dev
    ```
+
+6. **도메인** — Cloudflare 에 `wookje.dance` 사이트를 추가하고 네임서버를 옮긴 뒤,
+   Worker → Settings → Domains & Routes → Add → Custom domain → `wookje.dance`.
+
+## 무료 한도
+
+- 블로그 페이지·이미지 등 정적 파일 요청은 무료·무제한 (Worker 코드가 실행되지 않음)
+- `/api/*` (댓글) 요청만 Workers 무료 한도(하루 10만 요청)에 들어갑니다
+- D1 무료: 하루 읽기 500만 행 / 쓰기 10만 행, 500MB
 
 ## 댓글 관리
 

@@ -64,7 +64,8 @@ export async function getPosts(): Promise<Post[]> {
       author: entry.data.author,
       date,
       tags: entry.data.tags,
-      url: postUrl(entry.id, date),
+      // Workers 정적 파일 서버는 '+', ',' 를 %2B, %2C 로 쓴 주소를 정식으로 본다 (원래 형태는 307로 넘어옴)
+      url: postUrl(entry.id, date).replace(/\+/g, '%2B').replace(/,/g, '%2C'),
       comments: entry.data.comments,
       layout: entry.data.layout ?? 'post',
       image: entry.data.image,
