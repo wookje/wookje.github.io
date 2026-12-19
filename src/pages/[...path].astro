@@ -1,0 +1,83 @@
+---
+// 구 _layouts/post.html — URL: /:year/:month/:day/:title/ (Jekyll과 동일)
+import { render } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import Share from '../components/Share.astro';
+import Comments from '../components/Comments.astro';
+import { getPosts, formatDate, tagPath, decodeEntities, type Post } from '../lib/posts';
+import { authors } from '../data/site';
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  // posts 는 최신순. Jekyll: page.previous = 더 오래된 글, page.next = 더 최근 글
+  return posts.map((post, i) => ({
+    params: { path: decodeURIComponent(post.url).replace(/^\/|\/$/g, '') },
+    props: { post, prev: posts[i + 1] ?? null, next: posts[i - 1] ?? null },
+  }));
+}
+
+interface Props { post: Post; prev: Post | null; next: Post | null }
+const { post, prev, next } = Astro.props;
+const { Content } = await render(post.entry);
+const author = (authors as Record<string, { name: string; image?: string }>)[post.author];
+const authorUrl = `/authors/${post.author}/`;
+---
+<Base layout={post.layout} url={post.url} title={post.title} description={decodeEntities(post.excerpt)}
+      image={post.image} author={post.author} tags={post.tags} date={post.date} type="article">
+<div id="navbar" class="container">
+    <h5><a id="link-back" href="/">Back to Posts</a></h5>
+    <Share url={post.url} />
+</div>
+
+<div id="cover" class="container" style={post.image ? `background-image: url(${post.image});` : undefined}>
+    <div>
+        <h1>{post.title}</h1>
+        <p>
+            {post.tags.map((tag, i) => (
+                <><a href={tagPath(tag)}>{tag}</a>{i < post.tags.length - 1 && ','} </>
+            ))}
+        </p>
+    </div>
+</div>
+
+<div id="content" class="container post" role="main">
+    <div id="post-content"><Content /></div>
+    <div id="post-footer">
+        <a id="post-author" href={authorUrl}>
+            <div id="author-image" style={`background-image:url(${author?.image ?? ''});`}>
+                <span class="sr-only">{author?.name}'s profile image</span>
+            </div>
+            <p id="author-name">{author?.name}</p>
+        </a>
+        <p id="post-date">{formatDate(post.date)}</p>
+        <a id="post-more" href={authorUrl}>
+            <span>Read more posts by this author</span>
+        </a>
+    </div>
+
+    {post.comments && <Comments slug={decodeURIComponent(post.url)} />}
+</div>
+
+<div id="post-links" class="container">
+    {prev && (
+        <div id="post-prev" style={prev.image ? `background-image: url(${prev.image});` : undefined}>
+            <div>
+                <h3><a href={prev.url}>{prev.title}</a></h3>
+                <p>YOU MIGHT ENJOY</p>
+            </div>
+        </div>
+    )}
+    {next && (
+        <div id="post-next" style={next.image ? `background-image: url(${next.image});` : undefined}>
+            <div>
+                <h3><a href={next.url}>{next.title}</a></h3>
+                <p>NEXT POST</p>
+            </div>
+        </div>
+    )}
+</div>
+
+<div id="lightbox">
+    <div id="lightbox-image"></div>
+</div>
+</Base>

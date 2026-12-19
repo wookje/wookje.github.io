@@ -1,0 +1,23 @@
+---
+// 구 _layouts/page.html — .md 페이지(frontmatter.layout)와 .astro 페이지 양쪽에서 사용
+import Base from './Base.astro';
+const fm = Astro.props.frontmatter ?? Astro.props;
+const title: string = fm.title ?? '';
+const description: string = fm.description ?? '';
+const image: string | undefined = fm.image;
+const url = Astro.url.pathname.endsWith('/') ? Astro.url.pathname : Astro.url.pathname + '/';
+---
+<Base layout="page" url={url} title={title} description={fm.excerpt ?? ''} image={image}>
+<div id="cover" class="container-fluid" style={image ? `background-image: url(${image});` : undefined}>
+    <div>
+        <h1>{title}</h1>
+        <p set:html={description.replace(/\n/g, '<br />\n')}></p>
+    </div>
+</div>
+
+<div id="content" class="container">
+    <div id="post-content" class="post page" role="main">
+        <slot />
+    </div>
+</div>
+</Base>

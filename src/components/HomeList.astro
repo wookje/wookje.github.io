@@ -1,0 +1,39 @@
+---
+// 구 _layouts/home.html + index.html
+import Base from '../layouts/Base.astro';
+import Item from './Item.astro';
+import Pagination from './Pagination.astro';
+import { site } from '../data/site';
+import type { Post } from '../lib/posts';
+interface Props { posts: Post[]; page: number; totalPages: number }
+const { posts, page, totalPages } = Astro.props;
+const url = page === 1 ? '/' : `/page/${page}/`;
+---
+<Base layout="home" url={url}>
+<div id="cover" class="container-fluid" style={`background-image:url(${site.image});`}>
+    {page === 1 && (
+        <video loop muted preload="metadata" crossorigin="anonymous">
+            <source src="/assets/images/blog_cover.webm" type="video/webm"/>
+            <source src="/assets/images/blog_cover.ogv" type="video/ogg"/>
+            <source src="/assets/images/blog_cover.mp4" type="video/mp4"/>
+        </video>
+    )}
+    <div>
+        <h1>{site.title}</h1>
+        <p set:html={site.description.replace(/\n/g, '<br />\n')}></p>
+    </div>
+</div>
+
+<div id="navbar" class="container">
+    <h5>Featured Posts</h5>
+</div>
+
+<div id="content" class="container">
+    <div id="home-content" role="main">
+        <ul id="post-list">
+            {posts.map((post) => <Item post={post} />)}
+        </ul>
+        <Pagination page={page} totalPages={totalPages} />
+    </div>
+</div>
+</Base>

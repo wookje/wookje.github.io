@@ -1,0 +1,15 @@
+---
+import PostListPage from '../../components/PostListPage.astro';
+import { getPosts, getAllTags, tagTitle, type Post } from '../../lib/posts';
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  const tags = await getAllTags();
+  return tags.map((tag) => ({
+    params: { tag },
+    props: { tag, posts: posts.filter((p) => p.tags.includes(tag)) },
+  }));
+}
+const { tag, posts } = Astro.props as { tag: string; posts: Post[] };
+---
+<PostListPage kind="tag" url={`/tags/${tag}/`} heading={tagTitle(tag)} name={tag} posts={posts} />

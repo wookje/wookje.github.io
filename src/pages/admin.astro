@@ -1,0 +1,64 @@
+---
+// 댓글 관리 페이지. ADMIN_TOKEN 을 입력하면 이 브라우저에 저장되고,
+// 글 페이지에서도 "글쓴이" 배지로 댓글을 달거나 아무 댓글이나 지울 수 있다.
+import Page from '../layouts/Page.astro';
+---
+<Page title="댓글 관리">
+<div id="admin">
+  <form id="admin-login">
+    <input name="token" type="password" placeholder="ADMIN_TOKEN" style="width:60%;padding:8px" />
+    <button type="submit">저장</button>
+    <button type="button" id="admin-logout">로그아웃</button>
+  </form>
+  <p id="admin-status"></p>
+  <table id="admin-table" style="width:100%;font-size:14px;border-collapse:collapse"></table>
+  <p><button type="button" id="admin-more" hidden>더 보기</button></p>
+</div>
+<script is:inline>
+(function () {
+  var KEY = 'wookje_admin_token';
+  var token = localStorage.getItem(KEY);
+  var status = document.getElementById('admin-status');
+  var table = document.getElementById('admin-table');
+  var more = document.getElementById('admin-more');
+  var last = 0;
+  document.getElementById('admin-login').onsubmit = function (e) {
+    e.preventDefault(); token = this.token.value; localStorage.setItem(KEY, token); table.innerHTML = ''; last = 0; load();
+  };
+  document.getElementById('admin-logout').onclick = function () { localStorage.removeItem(KEY); token = null; table.innerHTML = ''; status.textContent = '로그아웃했어요.'; };
+  function cell(tr, text) { var td = document.createElement('td'); td.textContent = text; td.style.cssText = 'border-top:1px solid #eee;padding:6px;vertical-align:top;white-space:pre-wrap'; tr.appendChild(td); return td; }
+  function act(id, method, body) {
+    return fetch('/api/comments/' + id, { method: method, headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  }
+  function load() {
+    if (!token) { status.textContent = '토큰을 입력해주세요.'; return; }
+    fetch('/api/admin/comments' + (last ? '?before=' + last : ''), { headers: { 'Authorization': 'Bearer ' + token } })
+      .then(function (r) { if (r.status === 401) throw new Error('토큰이 맞지 않아요.'); return r.json(); })
+      .then(function (d) {
+        status.textContent = '로그인됨';
+        d.comments.forEach(function (c) {
+          var tr = document.createElement('tr');
+          cell(tr, '#' + c.id + '\n' + c.created_at.replace('T', ' ').slice(0, 16));
+          var a = document.createElement('a'); a.href = c.post_slug + '#comment-' + c.id; a.textContent = decodeURIComponent(c.post_slug);
+          cell(tr, '').appendChild(a);
+          cell(tr, c.author + (c.is_admin ? ' (나)' : ''));
+          cell(tr, c.body);
+          cell(tr, c.status);
+          var td = cell(tr, '');
+          [['숨김', 'PATCH', { status: 'hidden' }], ['복구', 'PATCH', { status: 'visible' }], ['삭제', 'DELETE']].forEach(function (x) {
+            var b = document.createElement('button'); b.textContent = x[0];
+            b.onclick = function () { act(c.id, x[1], x[2]).then(function () { table.innerHTML = ''; last = 0; load(); }); };
+            td.appendChild(b);
+          });
+          table.appendChild(tr);
+          last = c.id;
+        });
+        more.hidden = d.comments.length < 50;
+      })
+      .catch(function (e) { status.textContent = e.message; });
+  }
+  more.onclick = load;
+  load();
+})();
+</script>
+</Page>

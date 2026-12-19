@@ -1,0 +1,30 @@
+---
+// 구 _includes/pagination.html (jekyll-paginate). paginator 가 없으면 빈 목록.
+interface Props { page?: number; totalPages?: number }
+const { page, totalPages } = Astro.props;
+const pathOf = (p: number) => (p === 1 ? '/' : `/page/${p}/`);
+let first = 1, last = 0;
+if (page && totalPages) {
+  if (totalPages <= 5) { first = 1; last = totalPages; }
+  else {
+    first = Math.max(1, page - 2);
+    last = Math.min(totalPages, first + 4);
+  }
+}
+const nums = page ? Array.from({ length: last - first + 1 }, (_, i) => first + i) : [];
+---
+<ul id="pagination" role="navigation">
+    {page && totalPages && (
+      <>
+        {page > 1
+          ? <li id="page-prev"><a href={pathOf(page - 1)}><span class="sr-only">Previous Page</span></a></li>
+          : <li id="page-prev" class="disabled"><span class="sr-only">No Previous Page</span></li>}
+        {nums.map((p) => p === page
+          ? <li class="page-number active">{p}</li>
+          : <li class="page-number"><a href={pathOf(p)}>{p}</a></li>)}
+        {page < totalPages
+          ? <li id="page-next"><a href={pathOf(page + 1)}><span class="sr-only">Next Page</span></a></li>
+          : <li id="page-next" class="disabled"><span class="sr-only">No Next Page</span></li>}
+      </>
+    )}
+</ul>

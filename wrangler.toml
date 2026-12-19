@@ -1,0 +1,11 @@
+# Cloudflare Pages 설정
+name = "wookje-blog"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-06-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "wookje-blog"
+# `npx wrangler d1 create wookje-blog` 실행 후 나오는 database_id 로 바꿔주세요
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"

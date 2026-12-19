@@ -1,4 +1,0 @@
----
-name: opensearch
-title: 'OpenSearch'
----

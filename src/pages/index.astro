@@ -1,0 +1,8 @@
+---
+import HomeList from '../components/HomeList.astro';
+import { getPosts } from '../lib/posts';
+import { site } from '../data/site';
+const posts = await getPosts();
+const totalPages = Math.ceil(posts.length / site.paginate);
+---
+<HomeList posts={posts.slice(0, site.paginate)} page={1} totalPages={totalPages} />

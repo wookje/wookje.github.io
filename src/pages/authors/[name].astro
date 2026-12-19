@@ -1,0 +1,16 @@
+---
+import PostListPage from '../../components/PostListPage.astro';
+import { getPosts, type Post } from '../../lib/posts';
+import { authors } from '../../data/site';
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  return Object.values(authors).map((a) => ({
+    params: { name: a.name },
+    props: { author: a, posts: posts.filter((p) => p.author === a.name) },
+  }));
+}
+const { author, posts } = Astro.props as { author: { name: string; title: string; image: string }; posts: Post[] };
+---
+<PostListPage kind="author" url={`/authors/${author.name}/`} heading={author.title} name={author.name}
+              posts={posts} authorImage={author.image} />
