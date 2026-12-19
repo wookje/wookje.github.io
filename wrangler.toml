@@ -18,7 +18,7 @@ run_worker_first = ["/api/*"]
 binding = "DB"
 database_name = "wookje-blog"
 # `npx wrangler d1 create wookje-blog` 실행 후 나오는 database_id 로 바꿔주세요
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "b4b9c364-0dd6-4bf8-96fd-425bbb210be2"
 migrations_dir = "migrations"
 
 [observability]
