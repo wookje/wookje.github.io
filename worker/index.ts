@@ -93,7 +93,7 @@ async function createComment(request: Request, env: Env, ctx: ExecutionContext):
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
      RETURNING id, parent_id, author, body, is_admin, status, created_at`,
   ).bind(
-    slug, parentId, admin ? (author || '욱제') : author, body, salt, hash, admin ? 1 : 0, ipHash,
+    slug, parentId, admin ? (author || '권욱제') : author, body, salt, hash, admin ? 1 : 0, ipHash,
     (request.headers.get('User-Agent') ?? '').slice(0, 200),
   ).first<CommentRow>();
 

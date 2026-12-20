@@ -1749,14 +1749,14 @@ body.post-template #post-content {
 
 .post-header-tags {
     margin: 0 0 12px;
-    font-size: 15px;
-    line-height: 22px;
+    font-size: 13px;
+    line-height: 20px;
 }
 .post-header-tags a,
 .post-header-tags a:link,
 .post-header-tags a:visited {
     margin-right: 10px;
-    color: rgba(255, 255, 255, 0.82);
+    color: rgba(255, 255, 255, 0.72);
 }
 .post-header-tags a:hover { color: #fff; }
 
@@ -1767,6 +1767,7 @@ body.post-template #post-content {
     font-weight: 400;
     line-height: 1.4;
     word-break: keep-all;
+    overflow-wrap: anywhere;
     text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
@@ -1774,40 +1775,65 @@ body.post-template #post-content {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-top: 30px;
-    font-size: 14px;
+    flex-wrap: wrap;
+    row-gap: 4px;
+    margin-top: 24px;
+    font-size: 13px;
     line-height: 20px;
-    color: rgba(255, 255, 255, 0.82);
+    color: rgba(255, 255, 255, 0.72);
 }
 .post-meta-author,
 .post-meta-author:link,
 .post-meta-author:visited {
     display: flex;
     align-items: center;
-    gap: 10px;
-    color: #fff;
+    gap: 8px;
+    color: rgba(255, 255, 255, 0.9);
 }
 .post-meta-author:hover .post-meta-name { text-decoration: underline; }
 .post-meta-avatar {
     display: inline-block;
-    width: 36px;
-    height: 36px;
-    border: 1px solid rgba(255, 255, 255, 0.7);
+    width: 30px;
+    height: 30px;
+    border: 1px solid rgba(255, 255, 255, 0.6);
     border-radius: 50%;
     background: #f2f2f2 no-repeat center;
     background-size: cover;
 }
-.post-meta-name { font-size: 15px; }
-.post-meta-sep { color: rgba(255, 255, 255, 0.5); }
+.post-meta-name { font-size: 14px; }
+.post-meta-sep { color: rgba(255, 255, 255, 0.45); }
 
 body.post-template #post-content { padding-top: 56px; border-bottom: 0; }
-.post-meta-views { color: rgba(255, 255, 255, 0.82); }
+.post-meta-views { color: rgba(255, 255, 255, 0.72); }
 
 @media (max-width: 720px) {
     #post-header { padding: 96px 20px 20px; }
     .post-header-title { font-size: 24px; }
     .post-header-tags { font-size: 13px; margin-bottom: 8px; }
-    .post-meta-bar { margin-top: 18px; font-size: 13px; }
-    .post-meta-avatar { width: 30px; height: 30px; }
+    .post-meta-bar { margin-top: 16px; font-size: 12px; }
+    .post-meta-avatar { width: 26px; height: 26px; }
+    .post-meta-name { font-size: 13px; }
     body.post-template #post-content { padding-top: 30px; }
+}
+
+/* ---- wookje.dance: 이전/다음 글 칸은 본문보다 조용하게 ---- */
+#post-links h3 {
+    font-size: 15px;
+    line-height: 110px;
+}
+#post-links p {
+    padding: 10px 14px;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    opacity: 0.8;
+}
+@media (max-width: 720px) {
+    #post-links h3 {
+        font-size: 14px;
+        line-height: 72px;
+    }
+    #post-links p {
+        padding: 8px 12px;
+        font-size: 10px;
+    }
 }

@@ -52,10 +52,11 @@ const { slug } = Astro.props;
 #comments .comments-toggle:hover { background: #f7f8fa; }
 #comments .comments-toggle[aria-expanded="true"] { background: #f5f6f8; border-color: #e4e6ea; }
 #comments .comments-icon { width: 15px; height: 15px; color: #777; }
-#comments .comments-count { font-weight: 600; color: #1e1e1e; }
+#comments .comments-count { color: #444; }
 #comments .comments-divider { display: none; }
 #comments .comments-chev { width: 10px; height: 7px; margin-left: 2px; color: #999; transition: transform .15s ease; }
 #comments .comments-toggle[aria-expanded="true"] .comments-chev { transform: rotate(180deg); }
+#comments button:focus-visible, #comments .comments-toggle:focus-visible { outline: 2px solid #b8bdc6; outline-offset: 2px; }
 #comments .comments-panel { margin-top: 12px; padding: 28px 32px 32px; border-radius: 10px; background: #f5f6f8; }
 #comments .comments-panel[hidden] { display: none; }
 #comments .comments-list { list-style: none; margin: 0 0 24px; padding: 0; }
@@ -64,11 +65,11 @@ const { slug } = Astro.props;
 #comments .comments-list > li:last-child { border-bottom: 1px solid #e6e8ec; }
 #comments .comments-list > li.comments-loading, #comments .comments-list > li.comments-empty { padding: 0 0 16px; border-top: 0; }
 #comments .comments-loading, #comments .comments-empty { color: #999; font-size: 14px; }
-#comments .comment-head { display: flex; gap: 10px; align-items: baseline; font-size: 14px; }
-#comments .comment-author { font-weight: 700; }
-#comments .comment-admin { font-size: 11px; color: #fff; background: #1e1e1e; border-radius: 3px; padding: 1px 5px; }
-#comments .comment-date { color: #999; font-size: 12px; }
-#comments .comment-actions { margin-left: auto; display: flex; gap: 8px; }
+#comments .comment-head { display: flex; flex-wrap: wrap; column-gap: 8px; row-gap: 2px; align-items: baseline; font-size: 14px; }
+#comments .comment-author { font-weight: 600; white-space: nowrap; }
+#comments .comment-admin { font-size: 11px; color: #666; background: #e6e8ec; border-radius: 9px; padding: 1px 7px; }
+#comments .comment-date { color: #aaa; font-size: 12px; white-space: nowrap; }
+#comments .comment-actions { display: flex; gap: 12px; margin-top: 6px; }
 #comments .comment-actions button, #comments .comment-reply-cancel {
   background: none; border: 0; padding: 0; color: #999; font-size: 12px; cursor: pointer; font-family: inherit;
 }
@@ -87,7 +88,7 @@ const { slug } = Astro.props;
 #comments .comment-form-footer { justify-content: space-between; margin-top: 16px; }
 #comments .comment-form button[type=submit] {
   height: 36px; padding: 0 20px; border: 1px solid #e1e4e8; border-radius: 18px; background: #fff; color: #1e1e1e;
-  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background-color .15s ease, border-color .15s ease;
+  font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; transition: background-color .15s ease, border-color .15s ease;
 }
 #comments .comment-form button[type=submit]:hover { background: #f0f2f5; border-color: #d3d7dd; }
 #comments .comment-form button[disabled] { opacity: .5; cursor: default; }
@@ -129,7 +130,7 @@ const { slug } = Astro.props;
   function fmt(iso) {
     var d = new Date(iso);
     var p = function (n) { return String(n).padStart(2, '0'); };
-    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    return d.getFullYear() + '. ' + p(d.getMonth() + 1) + '. ' + p(d.getDate()) + '. ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
   function headers() {
     var h = { 'Content-Type': 'application/json' };
@@ -146,8 +147,9 @@ const { slug } = Astro.props;
       if (c.isAdmin) head.appendChild(el('span', 'comment-admin', '글쓴이'));
     }
     head.appendChild(el('span', 'comment-date', fmt(c.createdAt)));
+    var actions = null;
     if (!c.deleted) {
-      var actions = el('span', 'comment-actions');
+      actions = el('div', 'comment-actions');
       if (!isReply) {
         var rb = el('button', null, '답글');
         rb.type = 'button';
@@ -158,10 +160,10 @@ const { slug } = Astro.props;
       db.type = 'button';
       db.onclick = function () { remove(c); };
       actions.appendChild(db);
-      head.appendChild(actions);
     }
     li.appendChild(head);
     li.appendChild(el('p', 'comment-body', c.deleted ? '삭제된 댓글이에요.' : c.body));
+    if (actions) li.appendChild(actions);
     return li;
   }
 
@@ -169,7 +171,7 @@ const { slug } = Astro.props;
     list.innerHTML = '';
     var visible = comments.filter(function (c) { return !c.deleted; }).length;
     countEl.textContent = visible;
-    if (!comments.length) { list.appendChild(el('li', 'comments-empty', '첫 댓글을 남겨주세요.')); return; }
+    if (!comments.length) { list.appendChild(el('li', 'comments-empty', '아직 댓글이 없어요.')); return; }
     var byId = {};
     comments.forEach(function (c) { byId[c.id] = c; c.replies = []; });
     var top = [];
