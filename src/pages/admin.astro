@@ -33,7 +33,7 @@ import Page from '../layouts/Page.astro';
   function load() {
     if (!token) { status.textContent = '토큰을 입력해주세요.'; return; }
     fetch('/api/admin/comments' + (last ? '?before=' + last : ''), { headers: { 'Authorization': 'Bearer ' + token } })
-      .then(function (r) { if (r.status === 401) throw new Error('토큰이 맞지 않아요.'); return r.json(); })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || '불러오지 못했어요.'); return d; }); })
       .then(function (d) {
         status.textContent = '로그인됨';
         d.comments.forEach(function (c) {

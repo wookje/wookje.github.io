@@ -51,12 +51,53 @@ export function timingSafeEqual(a: string, b: string): boolean {
   return r === 0;
 }
 
-export function isAdmin(request: Request, env: Env): boolean {
-  const token = env.ADMIN_TOKEN;
-  if (!token) return false;
+export type AdminState = 'none' | 'ok' | 'bad' | 'locked';
+
+export const ADMIN_LOCK = { maxFailures: 10, windowMinutes: 15 };
+
+/**
+ * Authorization: Bearer <ADMIN_TOKEN> 확인.
+ * 토큰을 보내지 않았으면 'none'. 틀리면 기록해 두고, 같은 IP가 15분에 10번 넘게 틀리면 'locked'.
+ */
+export async function adminAuth(request: Request, env: Env, ctx?: ExecutionContext): Promise<AdminState> {
   const h = request.headers.get('Authorization') ?? '';
-  const given = h.startsWith('Bearer ') ? h.slice(7) : '';
-  return given.length > 0 && timingSafeEqual(given, token);
+  if (!h.startsWith('Bearer ')) return 'none';
+  const given = h.slice(7);
+
+  const ip = request.headers.get('CF-Connecting-IP') ?? '0.0.0.0';
+  const pepper = env.HASH_PEPPER ?? '';
+  const ipHash = await hmac(pepper, `ip:${ip}`);
+  const recent = await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM auth_failures
+      WHERE ip_hash = ?1 AND created_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?2)`,
+  ).bind(ipHash, `-${ADMIN_LOCK.windowMinutes} minutes`).first<{ n: number }>();
+  if ((recent?.n ?? 0) >= ADMIN_LOCK.maxFailures) return 'locked';
+
+  // 길이가 달라도 시간 차이가 나지 않도록 HMAC 값끼리 비교
+  if (env.ADMIN_TOKEN && given) {
+    const [a, b] = await Promise.all([hmac(pepper, `admin:${given}`), hmac(pepper, `admin:${env.ADMIN_TOKEN}`)]);
+    if (timingSafeEqual(a, b)) return 'ok';
+  }
+
+  const record = env.DB.batch([
+    env.DB.prepare(`INSERT INTO auth_failures (ip_hash) VALUES (?1)`).bind(ipHash),
+    env.DB.prepare(`DELETE FROM auth_failures WHERE created_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-1 day')`),
+  ]);
+  if (ctx) ctx.waitUntil(record); else await record;
+  return 'bad';
+}
+
+/** 'ok' 가 아니면 돌려줄 오류 응답 (토큰을 안 보냈으면 null) */
+export function adminError(state: AdminState): Response | null {
+  if (state === 'locked') return error(`관리자 토큰을 너무 많이 틀렸어요. ${ADMIN_LOCK.windowMinutes}분 뒤에 다시 시도해주세요.`, 429);
+  if (state === 'bad') return error('관리자 토큰이 맞지 않아요. /admin/ 에서 다시 입력해주세요.', 401);
+  return null;
+}
+
+/** 방문자가 쓸 수 없는 이름 (앞뒤 공백을 뺀 값이 정확히 같을 때만 거부) */
+const RESERVED_NAMES = new Set(['권욱제', '욱제', 'wookje']);
+export function isReservedName(name: string): boolean {
+  return RESERVED_NAMES.has(name.trim());
 }
 
 /** 글 경로 정규화: '/2026/12/13/one-two/' 형태 (디코딩된 문자열) */

@@ -9,7 +9,7 @@
 //   GET    /api/views?slug=...                       조회수
 //   POST   /api/views   { slug }                     조회수 +1 (봇은 세지 않음)
 import {
-  type Env, type CommentRow, LIMITS, json, error, hmac, randomSalt, isAdmin, timingSafeEqual,
+  type Env, type CommentRow, LIMITS, json, error, hmac, randomSalt, adminAuth, adminError, isReservedName, timingSafeEqual,
   normalizeSlug, encodePath, verifyTurnstile, publicComment, listCacheKey,
 } from './lib';
 
@@ -47,7 +47,10 @@ async function createComment(request: Request, env: Env, ctx: ExecutionContext):
   let input: Record<string, unknown>;
   try { input = await request.json(); } catch { return error('요청 형식이 올바르지 않아요.'); }
 
-  const admin = isAdmin(request, env);
+  const auth = await adminAuth(request, env, ctx);
+  const authErr = adminError(auth);
+  if (authErr) return authErr;
+  const admin = auth === 'ok';
   const slug = normalizeSlug(input.slug);
   const author = typeof input.author === 'string' ? input.author.trim() : '';
   const body = typeof input.body === 'string' ? input.body.replace(/\r\n/g, '\n').trim() : '';
@@ -56,6 +59,7 @@ async function createComment(request: Request, env: Env, ctx: ExecutionContext):
 
   if (!slug) return error('잘못된 글 주소예요.');
   if (!admin && (!author || author.length > LIMITS.author)) return error(`이름은 1~${LIMITS.author}자로 적어주세요.`);
+  if (!admin && isReservedName(author)) return error('이 이름은 사용할 수 없어요. 다른 이름을 적어주세요.');
   if (!body || body.length > LIMITS.body) return error(`댓글은 1~${LIMITS.body}자로 적어주세요.`);
   if (!admin && (password.length < 4 || password.length > LIMITS.password)) return error('비밀번호는 4자 이상 적어주세요.');
   if (parentId !== null && !Number.isInteger(parentId)) return error('잘못된 답글 대상이에요.');
@@ -112,7 +116,10 @@ async function deleteComment(request: Request, env: Env, ctx: ExecutionContext, 
   const row = await loadRow(env, id);
   if (!row || row.status === 'deleted') return error('이미 없는 댓글이에요.', 404);
 
-  if (!isAdmin(request, env)) {
+  const auth = await adminAuth(request, env, ctx);
+  const authErr = adminError(auth);
+  if (authErr) return authErr;
+  if (auth !== 'ok') {
     let input: { password?: unknown } = {};
     try { input = await request.json(); } catch { /* empty */ }
     const pw = typeof input.password === 'string' ? input.password : '';
@@ -127,7 +134,8 @@ async function deleteComment(request: Request, env: Env, ctx: ExecutionContext, 
 }
 
 async function setStatus(request: Request, env: Env, ctx: ExecutionContext, id: number): Promise<Response> {
-  if (!isAdmin(request, env)) return error('권한이 없어요.', 401);
+  const auth = await adminAuth(request, env, ctx);
+  if (auth !== 'ok') return adminError(auth) ?? error('권한이 없어요.', 401);
   let input: { status?: unknown } = {};
   try { input = await request.json(); } catch { /* empty */ }
   if (input.status !== 'visible' && input.status !== 'hidden') return error('status 는 visible 또는 hidden 이어야 해요.');
@@ -138,8 +146,9 @@ async function setStatus(request: Request, env: Env, ctx: ExecutionContext, id: 
   return json({ ok: true });
 }
 
-async function adminList(request: Request, env: Env): Promise<Response> {
-  if (!isAdmin(request, env)) return error('권한이 없어요.', 401);
+async function adminList(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const auth = await adminAuth(request, env, ctx);
+  if (auth !== 'ok') return adminError(auth) ?? error('권한이 없어요.', 401);
   const before = Number(new URL(request.url).searchParams.get('before') ?? '0');
   const cols = 'id, post_slug, parent_id, author, body, is_admin, status, created_at';
   const stmt = before > 0
@@ -199,7 +208,7 @@ export default {
         if (method === 'PATCH') return await setStatus(request, env, ctx, id);
         return error('허용되지 않는 요청이에요.', 405);
       }
-      if (pathname === '/api/admin/comments' && method === 'GET') return await adminList(request, env);
+      if (pathname === '/api/admin/comments' && method === 'GET') return await adminList(request, env, ctx);
       if (pathname === '/api/views') {
         if (method === 'GET') return await getViews(request, env);
         if (method === 'POST') return await addView(request, env);
