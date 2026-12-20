@@ -1458,8 +1458,8 @@ body.page-template {
     body.post-template #navbar,
     body.author-template #navbar,
     body.tag-template #navbar {
-        padding-top: 23px; /* 60px(height) = ?(padding-top) + 22(share icon height) + 15(padding-bottom) */
-        padding-bottom: 15px;
+        padding-top: 12px;
+        padding-bottom: 10px;
     }
 
     /* post */
