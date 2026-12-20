@@ -49,12 +49,6 @@ export function formatDate(d: Date): string {
   return `${p.y}-${p.mo}-${p.d} ${p.h}:${p.mi}`;
 }
 
-/** 글 상단 메타 줄: "2026. 12. 13. 20:37" */
-export function formatDateDots(d: Date): string {
-  const p = seoulParts(d);
-  return `${p.y}. ${p.mo}. ${p.d}. ${p.h}:${p.mi}`;
-}
-
 /** <time datetime> 용 ISO 문자열 (+09:00) */
 export function isoSeoul(d: Date): string {
   const p = seoulParts(d);

@@ -3,7 +3,7 @@
 import { render } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import Comments from '../components/Comments.astro';
-import { getPosts, formatDateDots, isoSeoul, tagPath, decodeEntities, type Post } from '../lib/posts';
+import { getPosts, formatDate, isoSeoul, tagPath, decodeEntities, type Post } from '../lib/posts';
 import { authors } from '../data/site';
 
 export async function getStaticPaths() {
@@ -40,7 +40,7 @@ const author = (authors as Record<string, { name: string; title: string; image: 
                 <span class="post-meta-name">{author?.title ?? post.author}</span>
             </a>
             <span class="post-meta-sep">·</span>
-            <time class="post-meta-date" datetime={isoSeoul(post.date)}>{formatDateDots(post.date)}</time>
+            <time class="post-meta-date" datetime={isoSeoul(post.date)}>{formatDate(post.date)}</time>
             <span class="post-meta-views" hidden><span class="post-meta-sep">·</span> 조회 <span class="post-meta-views-n"></span></span>
         </div>
     </div>

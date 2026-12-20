@@ -130,7 +130,7 @@ const { slug } = Astro.props;
   function fmt(iso) {
     var d = new Date(iso);
     var p = function (n) { return String(n).padStart(2, '0'); };
-    return d.getFullYear() + '. ' + p(d.getMonth() + 1) + '. ' + p(d.getDate()) + '. ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
   function headers() {
     var h = { 'Content-Type': 'application/json' };
