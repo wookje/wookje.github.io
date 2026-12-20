@@ -4,8 +4,7 @@ import { render } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import Share from '../components/Share.astro';
 import Comments from '../components/Comments.astro';
-import { getPosts, formatDate, tagPath, decodeEntities, type Post } from '../lib/posts';
-import { authors } from '../data/site';
+import { getPosts, formatDateLong, isoSeoul, tagPath, decodeEntities, type Post } from '../lib/posts';
 
 export async function getStaticPaths() {
   const posts = await getPosts();
@@ -19,8 +18,6 @@ export async function getStaticPaths() {
 interface Props { post: Post; prev: Post | null; next: Post | null }
 const { post, prev, next } = Astro.props;
 const { Content } = await render(post.entry);
-const author = (authors as Record<string, { name: string; image?: string }>)[post.author];
-const authorUrl = `/authors/${post.author}/`;
 ---
 <Base layout={post.layout} url={post.url} title={post.title} description={decodeEntities(post.excerpt)}
       image={post.image} author={post.author} tags={post.tags} date={post.date} type="article">
@@ -32,27 +29,18 @@ const authorUrl = `/authors/${post.author}/`;
 <div id="cover" class="container" style={post.image ? `background-image: url(${post.image});` : undefined}>
     <div>
         <h1>{post.title}</h1>
-        <p>
-            {post.tags.map((tag, i) => (
-                <><a href={tagPath(tag)}>{tag}</a>{i < post.tags.length - 1 && ','} </>
-            ))}
-        </p>
+        <p class="post-cover-date"><time datetime={isoSeoul(post.date)}>{formatDateLong(post.date)}</time></p>
     </div>
 </div>
 
 <div id="content" class="container post" role="main">
-    <div id="post-content"><Content /></div>
-    <div id="post-footer">
-        <a id="post-author" href={authorUrl}>
-            <div id="author-image" style={`background-image:url(${author?.image ?? ''});`}>
-                <span class="sr-only">{author?.name}'s profile image</span>
-            </div>
-            <p id="author-name">{author?.name}</p>
-        </a>
-        <p id="post-date">{formatDate(post.date)}</p>
-        <a id="post-more" href={authorUrl}>
-            <span>Read more posts by this author</span>
-        </a>
+    <div id="post-content">
+        <Content />
+        {post.tags.length > 0 && (
+            <p class="post-tags">
+                {post.tags.map((tag) => <a href={tagPath(tag)} title={tag} class={`tag tag-${tag}`}>{tag}</a>)}
+            </p>
+        )}
     </div>
 
     {post.comments && <Comments slug={decodeURIComponent(post.url)} />}

@@ -1720,3 +1720,34 @@ body.page-template {
         background-image: url(../images/mo/default_pic_l@3x.png);
     }
 }
+
+
+/* ---- wookje.dance: 글 상단 날짜 / 글 하단 태그 ---- */
+#cover p.post-cover-date {
+    padding-top: 14px;
+    font-size: 14px;
+    letter-spacing: 0.02em;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+#post-content .post-tags {
+    margin: 60px 0 0;
+    text-align: left;
+}
+
+#post-content .post-tags a.tag {
+    border: 1px solid #e6e6e6;
+    border-bottom: 1px solid #e6e6e6;
+}
+
+#post-content .post-tags a.tag::before {
+    content: '#';
+    margin-right: 1px;
+    color: #999;
+}
+
+@media (max-width: 720px) {
+    #post-content .post-tags {
+        margin-top: 40px;
+    }
+}

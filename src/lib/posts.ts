@@ -49,6 +49,18 @@ export function formatDate(d: Date): string {
   return `${p.y}-${p.mo}-${p.d} ${p.h}:${p.mi}`;
 }
 
+/** 글 상단 표시용: "2026년 12월 13일 20:37" */
+export function formatDateLong(d: Date): string {
+  const p = seoulParts(d);
+  return `${p.y}년 ${Number(p.mo)}월 ${Number(p.d)}일 ${p.h}:${p.mi}`;
+}
+
+/** <time datetime> 용 ISO 문자열 (+09:00) */
+export function isoSeoul(d: Date): string {
+  const p = seoulParts(d);
+  return `${p.y}-${p.mo}-${p.d}T${p.h}:${p.mi}:00+09:00`;
+}
+
 let cache: Post[] | null = null;
 
 /** 최신순 정렬된 발행 글 목록 (Jekyll site.posts 와 같은 순서) */
