@@ -1722,50 +1722,83 @@ body.page-template {
 }
 
 
-/* ---- wookje.dance: 글 상단 날짜 · 태그 ---- */
-#cover p.post-cover-date {
-    padding-top: 14px;
-    font-size: 14px;
-    letter-spacing: 0.02em;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
-}
-
-#cover p.post-cover-tags {
-    padding-top: 14px;
-    white-space: normal;
-}
-
-#cover p.post-cover-tags a.tag,
-#cover p.post-cover-tags a.tag:link,
-#cover p.post-cover-tags a.tag:visited {
-    margin: 0 3px 6px;
-    border: 1px solid rgba(255, 255, 255, 0.55);
-    background-color: rgba(0, 0, 0, 0.18);
-    color: #fff;
-}
-
-#cover p.post-cover-tags a.tag:hover,
-#cover p.post-cover-tags a.tag:active {
-    background-color: rgba(255, 255, 255, 0.25);
-}
-
-#cover p.post-cover-tags a.tag::before {
-    content: '#';
-    margin-right: 1px;
-    opacity: 0.7;
-}
-
 /* 글 하단 여백 (원래 100px) */
 body.post-template #post-content {
     padding-bottom: 50px;
 }
 
 @media (max-width: 720px) {
-    #cover p.post-cover-date,
-    #cover p.post-cover-tags {
-        padding-top: 8px;
-    }
     body.post-template #post-content {
         padding-bottom: 30px;
     }
+}
+
+/* ---- wookje.dance: 글 상단 (프로필 · 이름 · 날짜) ---- */
+#post-header {
+    margin: 0 40px;
+    border-bottom: 1px solid #e6e6e6;
+}
+#post-header { padding: 64px 40px 24px; }
+
+.post-header-tags {
+    margin: 0 0 14px;
+    font-size: 15px;
+    line-height: 22px;
+}
+.post-header-tags a,
+.post-header-tags a:link,
+.post-header-tags a:visited {
+    margin-right: 10px;
+    color: #999;
+}
+.post-header-tags a:hover { color: #1e1e1e; }
+
+.post-header-title {
+    margin: 0;
+    color: #1e1e1e;
+    font-size: 34px;
+    font-weight: 400;
+    line-height: 1.4;
+    word-break: keep-all;
+}
+
+.post-meta-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    line-height: 20px;
+    color: #999;
+}
+#post-header .post-meta-bar { margin-top: 34px; }
+.post-meta-author {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #1e1e1e;
+}
+.post-meta-author:hover .post-meta-name { text-decoration: underline; }
+.post-meta-avatar {
+    display: inline-block;
+    width: 36px;
+    height: 36px;
+    border: 1px solid #e6e6e6;
+    border-radius: 50%;
+    background: #f2f2f2 no-repeat center;
+    background-size: cover;
+}
+.post-meta-name { font-size: 15px; }
+.post-meta-sep { color: #ccc; }
+
+body.post-template #post-content { padding-top: 44px; }
+
+@media (max-width: 720px) {
+    #post-header { margin: 0 15px; }
+    #post-header { padding: 32px 0 18px; }
+    .post-header-title { font-size: 24px; }
+    .post-header-tags { font-size: 13px; margin-bottom: 10px; }
+    #post-header .post-meta-bar { margin-top: 22px; }
+    .post-meta-avatar { width: 30px; height: 30px; }
+    .post-meta-bar { font-size: 13px; }
+    body.post-template #post-content { padding-top: 28px; }
 }

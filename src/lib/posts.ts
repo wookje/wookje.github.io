@@ -49,10 +49,10 @@ export function formatDate(d: Date): string {
   return `${p.y}-${p.mo}-${p.d} ${p.h}:${p.mi}`;
 }
 
-/** 글 상단 표시용: "2026년 12월 13일 20:37" */
-export function formatDateLong(d: Date): string {
+/** 글 상단 메타 줄: "2026. 12. 13. 20:37" */
+export function formatDateDots(d: Date): string {
   const p = seoulParts(d);
-  return `${p.y}년 ${Number(p.mo)}월 ${Number(p.d)}일 ${p.h}:${p.mi}`;
+  return `${p.y}. ${p.mo}. ${p.d}. ${p.h}:${p.mi}`;
 }
 
 /** <time datetime> 용 ISO 문자열 (+09:00) */

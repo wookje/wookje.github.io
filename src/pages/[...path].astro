@@ -3,7 +3,8 @@
 import { render } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import Comments from '../components/Comments.astro';
-import { getPosts, formatDateLong, isoSeoul, tagPath, decodeEntities, type Post } from '../lib/posts';
+import { getPosts, formatDateDots, isoSeoul, tagPath, decodeEntities, type Post } from '../lib/posts';
+import { authors } from '../data/site';
 
 export async function getStaticPaths() {
   const posts = await getPosts();
@@ -17,6 +18,7 @@ export async function getStaticPaths() {
 interface Props { post: Post; prev: Post | null; next: Post | null }
 const { post, prev, next } = Astro.props;
 const { Content } = await render(post.entry);
+const author = (authors as Record<string, { name: string; title: string; image: string }>)[post.author];
 ---
 <Base layout={post.layout} url={post.url} title={post.title} description={decodeEntities(post.excerpt)}
       image={post.image} author={post.author} tags={post.tags} date={post.date} type="article">
@@ -24,19 +26,23 @@ const { Content } = await render(post.entry);
     <h5><a id="link-back" href="/">Back to Posts</a></h5>
 </div>
 
-<div id="cover" class="container" style={post.image ? `background-image: url(${post.image});` : undefined}>
-    <div>
-        <h1>{post.title}</h1>
-        <p class="post-cover-date"><time datetime={isoSeoul(post.date)}>{formatDateLong(post.date)}</time></p>
+<div id="content" class="container post" role="main">
+    <div id="post-header">
         {post.tags.length > 0 && (
-            <p class="post-cover-tags">
-                {post.tags.map((tag) => <a href={tagPath(tag)} title={tag} class={`tag tag-${tag}`}>{tag}</a>)}
+            <p class="post-header-tags">
+                {post.tags.map((tag) => <a href={tagPath(tag)}>#{tag}</a>)}
             </p>
         )}
+        <h1 class="post-header-title">{post.title}</h1>
+        <div class="post-meta-bar">
+            <a class="post-meta-author" href={`/authors/${post.author}/`}>
+                <span class="post-meta-avatar" style={`background-image:url(${author?.image ?? ''});`}></span>
+                <span class="post-meta-name">{author?.title ?? post.author}</span>
+            </a>
+            <span class="post-meta-sep">·</span>
+            <time class="post-meta-date" datetime={isoSeoul(post.date)}>{formatDateDots(post.date)}</time>
+        </div>
     </div>
-</div>
-
-<div id="content" class="container post" role="main">
     <div id="post-content">
         <Content />
     </div>
