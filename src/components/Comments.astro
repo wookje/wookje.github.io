@@ -44,21 +44,25 @@ const { slug } = Astro.props;
 #comments { margin: 0 80px; padding-bottom: 56px; font-family: inherit; color: #1e1e1e; }
 #comments .comments-bar { display: flex; }
 #comments .comments-toggle {
-  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px 0 14px;
-  border: 1px solid #d4d4d4; border-radius: 4px; background: #fff; color: #1e1e1e;
-  font: inherit; font-size: 15px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px 0 11px;
+  border: 1px solid #e4e6ea; border-radius: 17px; background: #fff; color: #444;
+  font: inherit; font-size: 13px; line-height: 1; cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease;
 }
-#comments .comments-toggle:hover { border-color: #999; }
-#comments .comments-toggle[aria-expanded="true"] { border-color: #1e1e1e; }
-#comments .comments-divider { width: 1px; height: 16px; margin: 0 2px; background: #ddd; }
-#comments .comments-chev { transition: transform .15s ease; }
+#comments .comments-toggle:hover { background: #f7f8fa; }
+#comments .comments-toggle[aria-expanded="true"] { background: #f5f6f8; border-color: #e4e6ea; }
+#comments .comments-icon { width: 15px; height: 15px; color: #777; }
+#comments .comments-count { font-weight: 600; color: #1e1e1e; }
+#comments .comments-divider { display: none; }
+#comments .comments-chev { width: 10px; height: 7px; margin-left: 2px; color: #999; transition: transform .15s ease; }
 #comments .comments-toggle[aria-expanded="true"] .comments-chev { transform: rotate(180deg); }
 #comments .comments-panel { margin-top: 12px; padding: 28px 32px 32px; border-radius: 10px; background: #f5f6f8; }
 #comments .comments-panel[hidden] { display: none; }
 #comments .comments-list { list-style: none; margin: 0 0 24px; padding: 0; }
-#comments .comments-list > li { padding: 16px 0; border-top: 1px solid #e3e5e9; }
+#comments .comments-list > li { padding: 16px 0; border-top: 1px solid #e6e8ec; }
 #comments .comments-list > li:first-child { border-top: 0; padding-top: 0; }
-#comments .comments-list > li:last-child { border-bottom: 1px solid #e3e5e9; }
+#comments .comments-list > li:last-child { border-bottom: 1px solid #e6e8ec; }
+#comments .comments-list > li.comments-loading, #comments .comments-list > li.comments-empty { padding: 0 0 16px; border-top: 0; }
 #comments .comments-loading, #comments .comments-empty { color: #999; font-size: 14px; }
 #comments .comment-head { display: flex; gap: 10px; align-items: baseline; font-size: 14px; }
 #comments .comment-author { font-weight: 700; }
@@ -74,15 +78,18 @@ const { slug } = Astro.props;
 #comments .comment-replies { list-style: none; margin: 12px 0 0 24px; padding: 0; }
 #comments .comment-replies > li { padding: 12px 0 0; border-top: 1px dashed #dcdfe4; margin-top: 12px; }
 #comments .comment-form textarea, #comments .comment-form input {
-  width: 100%; box-sizing: border-box; border: 1px solid #d4d4d4; border-radius: 3px; padding: 10px;
-  font: inherit; font-size: 14px; background: #fff;
+  width: 100%; box-sizing: border-box; border: 1px solid #e1e4e8; border-radius: 8px; padding: 10px 12px;
+  font: inherit; font-size: 14px; background: #fff; outline: none; transition: border-color .15s ease;
 }
+#comments .comment-form textarea:focus, #comments .comment-form input:focus { border-color: #b8bdc6; }
 #comments .comment-form textarea { resize: vertical; margin: 8px 0; display: block; }
 #comments .comment-form-row { display: flex; gap: 8px; align-items: center; }
-#comments .comment-form-footer { justify-content: space-between; }
+#comments .comment-form-footer { justify-content: space-between; margin-top: 16px; }
 #comments .comment-form button[type=submit] {
-  border: 0; border-radius: 3px; background: #1e1e1e; color: #fff; padding: 10px 22px; font: inherit; font-size: 14px; cursor: pointer;
+  height: 36px; padding: 0 20px; border: 1px solid #e1e4e8; border-radius: 18px; background: #fff; color: #1e1e1e;
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background-color .15s ease, border-color .15s ease;
 }
+#comments .comment-form button[type=submit]:hover { background: #f0f2f5; border-color: #d3d7dd; }
 #comments .comment-form button[disabled] { opacity: .5; cursor: default; }
 #comments .comment-reply-to { font-size: 13px; color: #666; margin-bottom: 6px; }
 #comments .comment-error { color: #d0021b; font-size: 13px; margin: 8px 0 0; }
