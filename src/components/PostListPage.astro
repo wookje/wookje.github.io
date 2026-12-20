@@ -1,0 +1,51 @@
+---
+// 구 _layouts/tag.html / author.html 공용
+import Base from '../layouts/Base.astro';
+import Share from './Share.astro';
+import Item from './Item.astro';
+import Pagination from './Pagination.astro';
+import type { Post } from '../lib/posts';
+interface Props {
+  kind: 'tag' | 'author';
+  url: string;
+  heading: string;
+  name: string;
+  posts: Post[];
+  authorImage?: string;
+}
+const { kind, url, heading, name, posts, authorImage } = Astro.props;
+---
+<Base layout={kind} url={url}>
+<div id="navbar" class="container">
+    <h5><a id="link-back" href="/">Main</a></h5>
+    <Share url={url} />
+</div>
+
+{kind === 'tag' ? (
+<div id="cover" class="container">
+    <div>
+        <h1>{heading}</h1>
+        <p>All Posts in <strong>{name}</strong></p>
+    </div>
+</div>
+) : (
+<div id="cover" class="container">
+    <div>
+        <div id="cover-author-image" style={authorImage ? `background-image:url(${authorImage});` : undefined}>
+            <span class="sr-only">{name}'s profile image</span>
+        </div>
+        <h1>{heading}</h1>
+        <p>All Posts by <em>{name}</em></p>
+    </div>
+</div>
+)}
+
+<div id="content" class="container">
+    <div id={`${kind}-content`} role="main">
+        <ul id="post-list">
+            {posts.map((post) => <Item post={post} />)}
+        </ul>
+        <Pagination />
+    </div>
+</div>
+</Base>

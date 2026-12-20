@@ -1,0 +1,230 @@
+---
+// 글 하단 댓글. 목록/작성/삭제는 /api/comments (Cloudflare Pages Functions + D1)
+import { site } from '../data/site';
+interface Props { slug: string }
+const { slug } = Astro.props;
+---
+<section id="comments" data-slug={slug} data-turnstile={site.turnstileSiteKey}>
+    <h4 class="comments-title">댓글 <span class="comments-count"></span></h4>
+    <ul class="comments-list"><li class="comments-loading">불러오는 중…</li></ul>
+
+    <form class="comment-form" autocomplete="off">
+        <div class="comment-reply-to" hidden>
+            <span></span> 님에게 답글 <button type="button" class="comment-reply-cancel">취소</button>
+        </div>
+        <div class="comment-form-row comment-guest">
+            <input name="author" type="text" placeholder="이름" maxlength="30" required />
+            <input name="password" type="password" placeholder="비밀번호 (삭제할 때 필요)" maxlength="64" minlength="4" required />
+        </div>
+        <textarea name="body" rows="4" placeholder="댓글을 남겨주세요" maxlength="3000" required></textarea>
+        <div class="comment-form-row comment-form-footer">
+            <div class="comment-turnstile"></div>
+            <button type="submit">등록</button>
+        </div>
+        <p class="comment-error" role="alert"></p>
+    </form>
+</section>
+
+<style is:global>
+#comments { margin: 60px 40px 20px; font-family: inherit; color: #1e1e1e; }
+#comments .comments-title { font-size: 18px; font-weight: 700; margin: 0 0 20px; }
+#comments .comments-count { color: #999; font-weight: 400; }
+#comments .comments-list { list-style: none; margin: 0 0 30px; padding: 0; }
+#comments .comments-list > li { padding: 16px 0; border-top: 1px solid #e5e5e5; }
+#comments .comments-list > li:last-child { border-bottom: 1px solid #e5e5e5; }
+#comments .comments-loading, #comments .comments-empty { color: #999; font-size: 14px; }
+#comments .comment-head { display: flex; gap: 10px; align-items: baseline; font-size: 14px; }
+#comments .comment-author { font-weight: 700; }
+#comments .comment-admin { font-size: 11px; color: #fff; background: #1e1e1e; border-radius: 3px; padding: 1px 5px; }
+#comments .comment-date { color: #999; font-size: 12px; }
+#comments .comment-actions { margin-left: auto; display: flex; gap: 8px; }
+#comments .comment-actions button, #comments .comment-reply-cancel {
+  background: none; border: 0; padding: 0; color: #999; font-size: 12px; cursor: pointer; font-family: inherit;
+}
+#comments .comment-actions button:hover { color: #1e1e1e; }
+#comments .comment-body { margin: 6px 0 0; white-space: pre-wrap; word-break: break-word; line-height: 1.7; font-size: 15px; }
+#comments .comment-deleted > .comment-body { color: #aaa; font-style: italic; }
+#comments .comment-replies { list-style: none; margin: 12px 0 0 24px; padding: 0; }
+#comments .comment-replies > li { padding: 12px 0 0; border-top: 1px dashed #eee; margin-top: 12px; }
+#comments .comment-form textarea, #comments .comment-form input {
+  width: 100%; box-sizing: border-box; border: 1px solid #d4d4d4; border-radius: 3px; padding: 10px;
+  font: inherit; font-size: 14px; background: #fff;
+}
+#comments .comment-form textarea { resize: vertical; margin: 8px 0; display: block; }
+#comments .comment-form-row { display: flex; gap: 8px; align-items: center; }
+#comments .comment-form-footer { justify-content: space-between; }
+#comments .comment-form button[type=submit] {
+  border: 0; border-radius: 3px; background: #1e1e1e; color: #fff; padding: 10px 22px; font: inherit; font-size: 14px; cursor: pointer;
+}
+#comments .comment-form button[disabled] { opacity: .5; cursor: default; }
+#comments .comment-reply-to { font-size: 13px; color: #666; margin-bottom: 6px; }
+#comments .comment-error { color: #d0021b; font-size: 13px; min-height: 1em; margin: 8px 0 0; }
+@media (max-width: 720px) {
+  #comments { margin: 40px 20px 10px; }
+  #comments .comment-guest { flex-direction: column; }
+}
+</style>
+
+<script is:inline>
+(function () {
+  var root = document.getElementById('comments');
+  if (!root) return;
+  var slug = root.getAttribute('data-slug');
+  var siteKey = root.getAttribute('data-turnstile');
+  var list = root.querySelector('.comments-list');
+  var countEl = root.querySelector('.comments-count');
+  var form = root.querySelector('.comment-form');
+  var errEl = root.querySelector('.comment-error');
+  var replyBox = root.querySelector('.comment-reply-to');
+  var adminToken = null;
+  try { adminToken = localStorage.getItem('wookje_admin_token'); } catch (e) {}
+  var replyTo = null;
+  var turnstileId = null;
+
+  if (adminToken) root.querySelector('.comment-guest').style.display = 'none';
+  root.querySelectorAll('.comment-guest input').forEach(function (i) { if (adminToken) i.required = false; });
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function fmt(iso) {
+    var d = new Date(iso);
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function headers() {
+    var h = { 'Content-Type': 'application/json' };
+    if (adminToken) h['Authorization'] = 'Bearer ' + adminToken;
+    return h;
+  }
+
+  function renderOne(c, isReply) {
+    var li = el('li', c.deleted ? 'comment comment-deleted' : 'comment');
+    li.id = 'comment-' + c.id;
+    var head = el('div', 'comment-head');
+    if (!c.deleted) {
+      head.appendChild(el('span', 'comment-author', c.author));
+      if (c.isAdmin) head.appendChild(el('span', 'comment-admin', '글쓴이'));
+    }
+    head.appendChild(el('span', 'comment-date', fmt(c.createdAt)));
+    if (!c.deleted) {
+      var actions = el('span', 'comment-actions');
+      if (!isReply) {
+        var rb = el('button', null, '답글');
+        rb.type = 'button';
+        rb.onclick = function () { startReply(c); };
+        actions.appendChild(rb);
+      }
+      var db = el('button', null, '삭제');
+      db.type = 'button';
+      db.onclick = function () { remove(c); };
+      actions.appendChild(db);
+      head.appendChild(actions);
+    }
+    li.appendChild(head);
+    li.appendChild(el('p', 'comment-body', c.deleted ? '삭제된 댓글이에요.' : c.body));
+    return li;
+  }
+
+  function render(comments) {
+    list.innerHTML = '';
+    var visible = comments.filter(function (c) { return !c.deleted; }).length;
+    countEl.textContent = visible ? visible : '';
+    if (!comments.length) { list.appendChild(el('li', 'comments-empty', '첫 댓글을 남겨주세요.')); return; }
+    var byId = {};
+    comments.forEach(function (c) { byId[c.id] = c; c.replies = []; });
+    var top = [];
+    comments.forEach(function (c) {
+      if (c.parentId && byId[c.parentId]) byId[c.parentId].replies.push(c); else top.push(c);
+    });
+    top.forEach(function (c) {
+      var li = renderOne(c, false);
+      if (c.replies.length) {
+        var ul = el('ul', 'comment-replies');
+        c.replies.forEach(function (r) { ul.appendChild(renderOne(r, true)); });
+        li.appendChild(ul);
+      }
+      list.appendChild(li);
+    });
+  }
+
+  function load(fresh) {
+    return fetch('/api/comments?slug=' + encodeURIComponent(slug), fresh ? { cache: 'reload' } : {})
+      .then(function (r) { return r.json(); })
+      .then(function (d) { render(d.comments || []); })
+      .catch(function () { list.innerHTML = ''; list.appendChild(el('li', 'comments-empty', '댓글을 불러오지 못했어요.')); });
+  }
+
+  function startReply(c) {
+    replyTo = c.id;
+    replyBox.hidden = false;
+    replyBox.querySelector('span').textContent = c.author;
+    form.body.focus();
+  }
+  root.querySelector('.comment-reply-cancel').onclick = function () { replyTo = null; replyBox.hidden = true; };
+
+  function remove(c) {
+    var body = {};
+    if (!adminToken) {
+      var pw = prompt('댓글을 쓸 때 정한 비밀번호를 입력해주세요.');
+      if (!pw) return;
+      body.password = pw;
+    } else if (!confirm('이 댓글을 삭제할까요?')) return;
+    fetch('/api/comments/' + c.id, { method: 'DELETE', headers: headers(), body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (x) { if (!x.ok) alert(x.d.error || '삭제하지 못했어요.'); else load(true); });
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    errEl.textContent = '';
+    var btn = form.querySelector('button[type=submit]');
+    var payload = {
+      slug: slug,
+      author: form.author.value,
+      password: form.password.value,
+      body: form.body.value,
+      parentId: replyTo
+    };
+    if (siteKey && window.turnstile && turnstileId !== null) payload.turnstileToken = window.turnstile.getResponse(turnstileId);
+    btn.disabled = true;
+    fetch('/api/comments', { method: 'POST', headers: headers(), body: JSON.stringify(payload) })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (x) {
+        if (!x.ok) { errEl.textContent = x.d.error || '등록하지 못했어요.'; return; }
+        form.body.value = '';
+        replyTo = null; replyBox.hidden = true;
+        try { localStorage.setItem('wookje_comment_author', form.author.value); } catch (e) {}
+        return load(true);
+      })
+      .catch(function () { errEl.textContent = '네트워크 오류가 났어요. 잠시 후 다시 시도해주세요.'; })
+      .finally(function () {
+        btn.disabled = false;
+        if (siteKey && window.turnstile && turnstileId !== null) window.turnstile.reset(turnstileId);
+      });
+  });
+
+  try { var saved = localStorage.getItem('wookje_comment_author'); if (saved) form.author.value = saved; } catch (e) {}
+
+  if (siteKey) {
+    window.__wookjeTurnstile = function () {
+      turnstileId = window.turnstile.render(root.querySelector('.comment-turnstile'), { sitekey: siteKey, size: 'flexible' });
+    };
+    var s = document.createElement('script');
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=__wookjeTurnstile&render=explicit';
+    s.async = true;
+    document.head.appendChild(s);
+  }
+
+  // 댓글 영역이 화면에 가까워지면 불러온다 (불필요한 요청 줄이기)
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (es) {
+      if (es.some(function (x) { return x.isIntersecting; })) { io.disconnect(); load(false); }
+    }, { rootMargin: '600px' });
+    io.observe(root);
+  } else load(false);
+})();
+</script>

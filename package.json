@@ -1,0 +1,30 @@
+{
+  "name": "wookje-blog",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro build && wrangler dev",
+    "db:migrate:local": "wrangler d1 migrations apply wookje-blog --local",
+    "db:migrate:remote": "wrangler d1 migrations apply wookje-blog --remote",
+    "deploy": "astro build && wrangler deploy",
+    "typecheck": "tsc -p worker/tsconfig.json"
+  },
+  "dependencies": {
+    "@astrojs/markdown-remark": "^7.4.0",
+    "astro": "^7.5.2",
+    "hast-util-from-html": "^2.1.0",
+    "hast-util-to-text": "^4.0.5",
+    "highlight.js": "^11.13.0",
+    "unist-util-visit": "^5.2.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.176.0"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  }
+}

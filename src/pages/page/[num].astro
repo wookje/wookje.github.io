@@ -1,0 +1,19 @@
+---
+import HomeList from '../../components/HomeList.astro';
+import { getPosts } from '../../lib/posts';
+import { site } from '../../data/site';
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  const totalPages = Math.ceil(posts.length / site.paginate);
+  return Array.from({ length: totalPages - 1 }, (_, i) => {
+    const page = i + 2;
+    return {
+      params: { num: String(page) },
+      props: { posts: posts.slice((page - 1) * site.paginate, page * site.paginate), page, totalPages },
+    };
+  });
+}
+const { posts, page, totalPages } = Astro.props;
+---
+<HomeList posts={posts} page={page} totalPages={totalPages} />

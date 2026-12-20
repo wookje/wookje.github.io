@@ -1,7 +1,6 @@
-_site
-.sass-cache
-.jekyll-metadata
-
-.ruby-version
+node_modules/
+dist/
+.astro/
+.wrangler/
+.dev.vars
 .DS_Store
-*/.DS_Store

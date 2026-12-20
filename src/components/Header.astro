@@ -1,0 +1,44 @@
+---
+// 구 _includes/header.html
+interface Props { url: string }
+const { url } = Astro.props;
+const LESSON = '/2017/11/17/%EA%B3%BC%EC%99%B8/';
+const active = (cond: boolean) => (cond ? ' active ' : '');
+---
+<div id="header">
+    <button id="menu-toggle" type="button">
+        <span class="sr-only">Toggle Navigation Menu</span>
+    </button>
+    <button id="search-toggle" type="button">
+        <span class="sr-only">Toggle Search Form</span>
+    </button>
+    <a id="logo" href="/">
+        <span class="sr-only">WookjeBlog</span>
+    </a>
+    <div id="search">
+        <input id="search-input" type="search" placeholder="Search..." value="" />
+    </div>
+    <ul class="search__results" id="results-container"></ul>
+
+    <ul id="menu" class="nav">
+        <li class={active(url !== '/tags/' && url !== '/whoami/' && url !== LESSON)}><a href="/">블로그</a></li>
+        <li class={active(url === '/whoami/')}><a href="/whoami/">소개</a></li>
+        <li class={active(url === '/tags/')}><a href="/tags/">태그</a></li>
+        <li class={active(url === LESSON)}><a href={LESSON}>수업/강의</a></li>
+        <li class={active(url === '/library/')}><a href="/library/">라이브러리</a></li>
+    </ul>
+</div>
+
+<script is:inline src="/assets/lib/simple-jekyll-search.min.js"></script>
+<script is:inline>
+    SimpleJekyllSearch({
+        searchInput: document.getElementById('search-input'),
+        resultsContainer: document.getElementById('results-container'),
+        json: '/search.json',
+        searchResultTemplate: '<li><a href="{url}" title="{desc}">{title}</a></li>',
+        noResultsText: '<li>No results found</li>',
+        limit: 15,
+        fuzzy: false,
+        exclude: ['Welcome']
+    })
+</script>

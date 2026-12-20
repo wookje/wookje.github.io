@@ -1,0 +1,27 @@
+---
+import Page from '../../layouts/Page.astro';
+import { getAllTags, tagPath } from '../../lib/posts';
+const tags = await getAllTags();
+const frequent = ['samsung', 'bfs', 'dfs', 'backtracking', 'greedy', 'dynamic-programming', 'binary-search',
+  'union-find', 'disjoint-set', 'string', 'stl', 'stack', 'queue', 'math', 'naive'];
+---
+<Page title="Tags">
+<p><strong>태그는 <code class="language-plaintext highlighter-rouge">[ctrl + f]</code> 후에 영어로 검색!</strong><br />
+<strong>띄어쓰기는 <code class="language-plaintext highlighter-rouge">dynamic-programming</code> 이렇게!</strong></p>
+
+<hr />
+
+<h2 id="자주-찾는-태그">자주 찾는 태그</h2>
+
+<ul>
+  {frequent.map((t) => <li><a href={tagPath(t)}>{t}</a></li>)}
+</ul>
+
+<hr />
+
+<h2 id="모든-태그">모든 태그</h2>
+
+<ul>
+  {tags.map((t) => <li><a href={tagPath(t)}>{t}</a></li>)}
+</ul>
+</Page>

@@ -1,0 +1,9 @@
+---
+import Page from '../../layouts/Page.astro';
+import { authors } from '../../data/site';
+---
+<Page title="Authors">
+<ul>
+  {Object.values(authors).map((a) => <li><a href={`/authors/${a.name}/`}>{a.name}</a></li>)}
+</ul>
+</Page>

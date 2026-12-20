@@ -1,0 +1,104 @@
+---
+// 구 _layouts/default.html + _includes/head.html
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import { site } from '../data/site';
+
+interface Props {
+  layout: string; // body class = {layout}-template
+  title?: string;
+  description?: string;
+  image?: string;
+  author?: string;
+  type?: 'article' | 'website';
+  tags?: string[];
+  date?: Date;
+  url: string; // 현재 페이지 경로 (Jekyll page.url)
+}
+
+const { layout, title, description, image, author, type = 'website', tags, date, url } = Astro.props;
+const isArticleLike = layout === 'post' || layout === 'post2' || layout === 'page';
+const metaTitle = isArticleLike && title ? title : site.title;
+const metaAuthor = author ?? site.email;
+const metaDescription = isArticleLike ? (description ?? '') : site.description.replace(/<[^>]*>/g, '');
+const metaUrl = isArticleLike ? site.url + url : site.url;
+let metaImage = isArticleLike ? (image ?? site.image) : site.image;
+if (!metaImage.includes('://')) metaImage = site.url + metaImage;
+const metaType = isArticleLike ? 'article' : type;
+const a = '/assets';
+---
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<meta http-equiv="X-UA-Compatible" content="IE=edge"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0,user-scalable=no"/>
+<title>{metaTitle}</title>
+<meta name="title" content={metaTitle} />
+<meta name="author" content={metaAuthor}/>
+<meta name="description" content={metaDescription}/>
+<link rel="canonical" href={site.url + url}/>
+<meta property="og:site_name" content={site.title}/>
+<meta property="og:type" content={metaType}/>
+<meta property="og:title" content={metaTitle}/>
+<meta property="og:description" content={metaDescription}/>
+<meta property="og:url" content={metaUrl}/>
+<meta property="og:image" content={metaImage}/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:title" content={metaTitle}/>
+<meta name="twitter:description" content={metaDescription}/>
+<meta name="twitter:label1" content="Written by"/>
+<meta name="twitter:data1" content={metaAuthor}/>
+<meta name="twitter:image:src" content={metaImage}/>
+{tags && tags.length > 0 && (
+  <>
+    <meta name="twitter:label2" content="Filed under"/>
+    <meta name="twitter:data2" content={tags.join(',')}/>
+    {tags.map((t) => <meta property="article:tag" content={t}/>)}
+  </>
+)}
+{date && <meta property="article:published_time" content={date.toISOString().replace('.000Z', '+00:00')}/>}
+{author && <meta property="article:author" content={`${site.url}/authors/${author}`}/>}
+<link href={`${site.url}/rss.xml`} rel="alternate" type="application/rss+xml" title="RSS"/>
+<link href={`${a}/favicon.ico`} rel="shortcut icon" type="image/vnd.microsoft.icon"/>
+<link href={`${a}/apple-touch-icon.png`} rel="apple-touch-icon" type="image/png"/>
+<link href={`${a}/apple-touch-icon.png`} rel="apple-touch-icon-precomposed" type="image/png"/>
+<link href={`${a}/lib/normalize.css`} rel="stylesheet" type="text/css"/>
+<link href={`${a}/css/monokai.css`} rel="stylesheet" type="text/css"/>
+<link href={`${a}/lib/magnific-popup.min.css`} rel="stylesheet" type="text/css"/>
+<link href={`${a}/fonts/pretendard/pretendard.css`} rel="stylesheet" type="text/css"/>
+<link href={`${a}/css/screen.css`} rel="stylesheet" type="text/css"/>
+<slot name="head" />
+</head>
+<body class={`${layout}-template`}>
+
+<Header url={url} />
+
+<div id="wrapper">
+    <slot />
+
+    <div class="clearfix"></div>
+
+    <a href="#" id="back-to-top"></a>
+</div>
+
+<Footer />
+
+<script is:inline src={`${a}/lib/jquery-1.12.0.min.js`}></script>
+<script is:inline src={`${a}/lib/jquery.magnific-popup.min.js`}></script>
+<script is:inline src={`${a}/js/index.js`}></script>
+
+{site.gaMeasurementId && (
+  <>
+    <script is:inline async src={`https://www.googletagmanager.com/gtag/js?id=${site.gaMeasurementId}`}></script>
+    <script is:inline define:vars={{ id: site.gaMeasurementId }}>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', id);
+    </script>
+  </>
+)}
+<slot name="scripts" />
+</body>
+</html>
