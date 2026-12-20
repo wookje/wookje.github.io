@@ -27,8 +27,7 @@ const author = (authors as Record<string, { name: string; title: string; image: 
 </div>
 
 <div id="content" class="container post" role="main">
-    <div id="post-banner" style={post.image ? `background-image:url(${post.image});` : undefined} role="presentation"></div>
-    <div id="post-header">
+    <div id="post-header" style={post.image ? `--post-cover:url(${post.image});` : undefined}>
         {post.tags.length > 0 && (
             <p class="post-header-tags">
                 {post.tags.map((tag) => <a href={tagPath(tag)}>#{tag}</a>)}
