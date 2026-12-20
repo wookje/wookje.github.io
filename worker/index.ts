@@ -216,6 +216,10 @@ export default {
       }
     } catch (e) {
       console.error(e);
+      // D1 마이그레이션을 아직 적용하지 않은 경우 원인을 바로 알 수 있게
+      if (/no such table/i.test(String(e))) {
+        return error('DB 테이블이 아직 없어요. 프로젝트 폴더에서 npm run db:migrate:remote 를 실행해주세요.', 500);
+      }
       return error('서버 오류가 났어요.', 500);
     }
 
