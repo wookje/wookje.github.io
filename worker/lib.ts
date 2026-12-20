@@ -53,11 +53,11 @@ export function timingSafeEqual(a: string, b: string): boolean {
 
 export type AdminState = 'none' | 'ok' | 'bad' | 'locked';
 
-export const ADMIN_LOCK = { maxFailures: 10, windowMinutes: 15 };
+export const ADMIN_LOCK = { maxFailures: 5, windowMinutes: 60 };
 
 /**
  * Authorization: Bearer <ADMIN_TOKEN> 확인.
- * 토큰을 보내지 않았으면 'none'. 틀리면 기록해 두고, 같은 IP가 15분에 10번 넘게 틀리면 'locked'.
+ * 토큰을 보내지 않았으면 'none'. 틀리면 기록해 두고, 같은 IP가 1시간에 5번 틀리면 'locked'.
  */
 export async function adminAuth(request: Request, env: Env, ctx?: ExecutionContext): Promise<AdminState> {
   const h = request.headers.get('Authorization') ?? '';
@@ -89,8 +89,8 @@ export async function adminAuth(request: Request, env: Env, ctx?: ExecutionConte
 
 /** 'ok' 가 아니면 돌려줄 오류 응답 (토큰을 안 보냈으면 null) */
 export function adminError(state: AdminState): Response | null {
-  if (state === 'locked') return error(`관리자 토큰을 너무 많이 틀렸어요. ${ADMIN_LOCK.windowMinutes}분 뒤에 다시 시도해주세요.`, 429);
-  if (state === 'bad') return error('관리자 토큰이 맞지 않아요. /admin/ 에서 다시 입력해주세요.', 401);
+  if (state === 'locked') return error('관리자 비밀번호를 너무 많이 틀렸어요. 1시간 뒤에 다시 시도해주세요.', 429);
+  if (state === 'bad') return error('관리자 비밀번호가 맞지 않아요. /admin/ 에서 다시 입력해주세요.', 401);
   return null;
 }
 

@@ -1,64 +1,263 @@
 ---
-// 댓글 관리 페이지. ADMIN_TOKEN 을 입력하면 이 브라우저에 저장되고,
+// 댓글 관리 페이지. 관리자 비밀번호(ADMIN_TOKEN)를 입력하면 이 브라우저에 저장되고,
 // 글 페이지에서도 "글쓴이" 배지로 댓글을 달거나 아무 댓글이나 지울 수 있다.
-import Page from '../layouts/Page.astro';
+import Base from '../layouts/Base.astro';
+import { getPosts } from '../lib/posts';
+
+// 댓글 목록에 글 제목을 보여주기 위한 경로 → 제목 표
+const posts = await getPosts();
+const titles = Object.fromEntries(posts.map((p) => [decodeURIComponent(p.url), p.title]));
 ---
-<Page title="댓글 관리">
-<div id="admin">
-  <form id="admin-login">
-    <input name="token" type="password" placeholder="ADMIN_TOKEN" style="width:60%;padding:8px" />
-    <button type="submit">저장</button>
-    <button type="button" id="admin-logout">로그아웃</button>
+<Base layout="admin" url="/admin/" title="댓글 관리">
+<meta slot="head" name="robots" content="noindex, nofollow" />
+
+<div id="content" class="container admin-page">
+  <header class="admin-head">
+    <h1>댓글 관리</h1>
+    <p>최근 댓글을 보고 숨기거나 지울 수 있어요.</p>
+  </header>
+
+  <form id="admin-login" class="admin-login" hidden>
+    <label for="admin-token">관리자 비밀번호</label>
+    <div class="admin-login-row">
+      <input id="admin-token" name="token" type="password" autocomplete="current-password" required />
+      <button type="submit" class="admin-btn admin-btn-primary">로그인</button>
+    </div>
+    <p class="admin-msg" role="alert"></p>
   </form>
-  <p id="admin-status"></p>
-  <table id="admin-table" style="width:100%;font-size:14px;border-collapse:collapse"></table>
-  <p><button type="button" id="admin-more" hidden>더 보기</button></p>
+
+  <section id="admin-main" hidden>
+    <div class="admin-toolbar">
+      <div class="admin-tabs" role="tablist">
+        <button type="button" class="admin-tab is-active" data-filter="all">전체 <span></span></button>
+        <button type="button" class="admin-tab" data-filter="visible">보이는 중 <span></span></button>
+        <button type="button" class="admin-tab" data-filter="hidden">숨김 <span></span></button>
+        <button type="button" class="admin-tab" data-filter="deleted">삭제됨 <span></span></button>
+      </div>
+      <button type="button" id="admin-logout" class="admin-link">로그아웃</button>
+    </div>
+    <p class="admin-msg" id="admin-status" role="alert"></p>
+    <ul id="admin-list" class="admin-list"></ul>
+    <div class="admin-more-row"><button type="button" id="admin-more" class="admin-btn" hidden>더 보기</button></div>
+  </section>
 </div>
-<script is:inline>
+
+<style is:global>
+body.admin-template #content.admin-page { margin-top: 40px; margin-bottom: 80px; padding: 48px 80px 56px; }
+.admin-head h1 { margin: 0; font-size: 28px; font-weight: 500; color: #1e1e1e; }
+.admin-head p { margin: 8px 0 0; font-size: 14px; color: #999; }
+
+.admin-login { margin-top: 36px; max-width: 420px; }
+.admin-login label { display: block; margin-bottom: 8px; font-size: 13px; color: #666; }
+.admin-login-row { display: flex; gap: 8px; }
+.admin-login input {
+  flex: 1; min-width: 0; height: 40px; box-sizing: border-box; padding: 0 12px;
+  border: 1px solid #e1e4e8; border-radius: 8px; font: inherit; font-size: 14px; outline: none;
+}
+.admin-login input:focus { border-color: #b8bdc6; }
+
+.admin-btn {
+  height: 34px; padding: 0 16px; border: 1px solid #e1e4e8; border-radius: 17px; background: #fff; color: #1e1e1e;
+  font: inherit; font-size: 13px; cursor: pointer; transition: background-color .15s ease, border-color .15s ease;
+}
+.admin-btn:hover { background: #f0f2f5; border-color: #d3d7dd; }
+.admin-btn-primary { height: 40px; padding: 0 20px; border-radius: 20px; }
+.admin-btn-danger { color: #c0392b; }
+.admin-btn-danger:hover { background: #fdf1ef; border-color: #f0c9c3; }
+.admin-btn:focus-visible, .admin-tab:focus-visible, .admin-link:focus-visible { outline: 2px solid #b8bdc6; outline-offset: 2px; }
+.admin-link { flex: none; white-space: nowrap; border: 0; background: none; padding: 0; font: inherit; font-size: 13px; color: #999; cursor: pointer; }
+.admin-link:hover { color: #1e1e1e; }
+
+.admin-msg { margin: 12px 0 0; font-size: 13px; color: #c0392b; }
+.admin-msg:empty { display: none; }
+
+.admin-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 36px; }
+.admin-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-tab {
+  height: 32px; padding: 0 12px; border: 1px solid #e4e6ea; border-radius: 16px; background: #fff; color: #666;
+  font: inherit; font-size: 13px; cursor: pointer;
+}
+.admin-tab span { margin-left: 2px; color: #aaa; }
+.admin-tab:hover { background: #f7f8fa; }
+.admin-tab.is-active { background: #f0f2f5; border-color: #d9dce1; color: #1e1e1e; }
+
+.admin-list { list-style: none; margin: 20px 0 0; padding: 0; }
+.admin-item { padding: 18px 20px; border-radius: 10px; background: #f5f6f8; }
+.admin-item + .admin-item { margin-top: 10px; }
+.admin-item-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.admin-post, .admin-post:link, .admin-post:visited {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: #888;
+}
+.admin-post:hover { color: #1e1e1e; text-decoration: underline; }
+.admin-badge { flex: none; padding: 1px 8px; border-radius: 9px; font-size: 11px; line-height: 18px; }
+.admin-badge-hidden { background: #fff3d6; color: #8a6d1a; }
+.admin-badge-deleted { background: #eceef1; color: #888; }
+.admin-meta { display: flex; flex-wrap: wrap; column-gap: 8px; margin-top: 8px; font-size: 13px; color: #aaa; }
+.admin-meta strong { font-weight: 600; color: #1e1e1e; }
+.admin-meta .admin-mine { padding: 0 7px; border-radius: 9px; background: #e6e8ec; color: #666; font-size: 11px; line-height: 18px; }
+.admin-body { margin: 6px 0 0; font-size: 15px; line-height: 1.7; color: #1e1e1e; white-space: pre-wrap; word-break: break-word; }
+.admin-item.is-deleted .admin-body, .admin-item.is-hidden .admin-body { color: #999; }
+.admin-actions { display: flex; gap: 6px; margin-top: 12px; }
+.admin-empty { padding: 40px 0; text-align: center; font-size: 14px; color: #aaa; }
+.admin-more-row { margin-top: 20px; text-align: center; }
+
+@media (max-width: 720px) {
+  body.admin-template #content.admin-page { margin-top: 0; margin-bottom: 40px; padding: 28px 16px 36px; }
+  .admin-head h1 { font-size: 22px; }
+  .admin-toolbar { align-items: flex-start; margin-top: 28px; }
+  .admin-item { padding: 16px; }
+}
+</style>
+
+<script is:inline define:vars={{ titles }}>
 (function () {
   var KEY = 'wookje_admin_token';
-  var token = localStorage.getItem(KEY);
+  var token = null;
+  try { token = localStorage.getItem(KEY); } catch (e) {}
+  var loginForm = document.getElementById('admin-login');
+  var loginMsg = loginForm.querySelector('.admin-msg');
+  var main = document.getElementById('admin-main');
   var status = document.getElementById('admin-status');
-  var table = document.getElementById('admin-table');
+  var list = document.getElementById('admin-list');
   var more = document.getElementById('admin-more');
-  var last = 0;
-  document.getElementById('admin-login').onsubmit = function (e) {
-    e.preventDefault(); token = this.token.value; localStorage.setItem(KEY, token); table.innerHTML = ''; last = 0; load();
-  };
-  document.getElementById('admin-logout').onclick = function () { localStorage.removeItem(KEY); token = null; table.innerHTML = ''; status.textContent = '로그아웃했어요.'; };
-  function cell(tr, text) { var td = document.createElement('td'); td.textContent = text; td.style.cssText = 'border-top:1px solid #eee;padding:6px;vertical-align:top;white-space:pre-wrap'; tr.appendChild(td); return td; }
-  function act(id, method, body) {
-    return fetch('/api/comments/' + id, { method: method, headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  var items = [];        // 불러온 댓글
+  var lastId = 0;        // 더 보기 커서
+  var filter = 'all';
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
   }
+  function fmt(iso) {
+    var d = new Date(iso);
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '. ' + p(d.getMonth() + 1) + '. ' + p(d.getDate()) + '. ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function api(path, opts) {
+    opts = opts || {};
+    opts.headers = Object.assign({ 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }, opts.headers || {});
+    return fetch(path, opts).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) { var err = new Error(d.error || '요청에 실패했어요.'); err.status = r.status; throw err; }
+        return d;
+      });
+    });
+  }
+
+  function showLogin(msg) {
+    main.hidden = true;
+    loginForm.hidden = false;
+    loginMsg.textContent = msg || '';
+    loginForm.token.focus();
+  }
+  function showMain() {
+    loginForm.hidden = true;
+    main.hidden = false;
+  }
+
+  function counts() {
+    var c = { all: items.length, visible: 0, hidden: 0, deleted: 0 };
+    items.forEach(function (x) { c[x.status] = (c[x.status] || 0) + 1; });
+    document.querySelectorAll('.admin-tab').forEach(function (t) {
+      t.querySelector('span').textContent = c[t.getAttribute('data-filter')] || 0;
+    });
+  }
+
+  function action(label, cls, fn) {
+    var b = el('button', 'admin-btn' + (cls ? ' ' + cls : ''), label);
+    b.type = 'button';
+    b.onclick = function () {
+      b.disabled = true;
+      fn().catch(function (e) { status.textContent = e.message; if (e.status === 401 || e.status === 429) showLogin(e.message); })
+          .finally(function () { b.disabled = false; });
+    };
+    return b;
+  }
+  function setStatus(c, next) {
+    return api('/api/comments/' + c.id, { method: 'PATCH', body: JSON.stringify({ status: next }) })
+      .then(function () { c.status = next; render(); });
+  }
+
+  function render() {
+    counts();
+    list.innerHTML = '';
+    var shown = items.filter(function (c) { return filter === 'all' || c.status === filter; });
+    if (!shown.length) { list.appendChild(el('li', 'admin-empty', '해당하는 댓글이 없어요.')); return; }
+    shown.forEach(function (c) {
+      var li = el('li', 'admin-item' + (c.status === 'hidden' ? ' is-hidden' : c.status === 'deleted' ? ' is-deleted' : ''));
+      var head = el('div', 'admin-item-head');
+      var a = el('a', 'admin-post', titles[c.post_slug] || c.post_slug);
+      a.href = c.post_slug.split('/').map(encodeURIComponent).join('/') + '#comment-' + c.id;
+      head.appendChild(a);
+      if (c.status === 'hidden') head.appendChild(el('span', 'admin-badge admin-badge-hidden', '숨김'));
+      if (c.status === 'deleted') head.appendChild(el('span', 'admin-badge admin-badge-deleted', '삭제됨'));
+      li.appendChild(head);
+
+      var meta = el('div', 'admin-meta');
+      meta.appendChild(el('strong', null, c.author));
+      if (c.is_admin) meta.appendChild(el('span', 'admin-mine', '글쓴이'));
+      meta.appendChild(el('span', null, fmt(c.created_at)));
+      if (c.parent_id) meta.appendChild(el('span', null, '답글'));
+      li.appendChild(meta);
+
+      li.appendChild(el('p', 'admin-body', c.body));
+
+      var actions = el('div', 'admin-actions');
+      if (c.status === 'visible') actions.appendChild(action('숨기기', null, function () { return setStatus(c, 'hidden'); }));
+      if (c.status !== 'visible') actions.appendChild(action('다시 보이기', null, function () { return setStatus(c, 'visible'); }));
+      if (c.status !== 'deleted') actions.appendChild(action('삭제', 'admin-btn-danger', function () {
+        if (!confirm('이 댓글을 삭제할까요? 목록에서는 "삭제됨"으로 남아요.')) return Promise.resolve();
+        return api('/api/comments/' + c.id, { method: 'DELETE', body: '{}' }).then(function () { c.status = 'deleted'; render(); });
+      }));
+      li.appendChild(actions);
+      list.appendChild(li);
+    });
+  }
+
   function load() {
-    if (!token) { status.textContent = '토큰을 입력해주세요.'; return; }
-    fetch('/api/admin/comments' + (last ? '?before=' + last : ''), { headers: { 'Authorization': 'Bearer ' + token } })
-      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || '불러오지 못했어요.'); return d; }); })
+    status.textContent = '';
+    return api('/api/admin/comments' + (lastId ? '?before=' + lastId : ''))
       .then(function (d) {
-        status.textContent = '로그인됨';
-        d.comments.forEach(function (c) {
-          var tr = document.createElement('tr');
-          cell(tr, '#' + c.id + '\n' + c.created_at.replace('T', ' ').slice(0, 16));
-          var a = document.createElement('a'); a.href = c.post_slug + '#comment-' + c.id; a.textContent = decodeURIComponent(c.post_slug);
-          cell(tr, '').appendChild(a);
-          cell(tr, c.author + (c.is_admin ? ' (나)' : ''));
-          cell(tr, c.body);
-          cell(tr, c.status);
-          var td = cell(tr, '');
-          [['숨김', 'PATCH', { status: 'hidden' }], ['복구', 'PATCH', { status: 'visible' }], ['삭제', 'DELETE']].forEach(function (x) {
-            var b = document.createElement('button'); b.textContent = x[0];
-            b.onclick = function () { act(c.id, x[1], x[2]).then(function () { table.innerHTML = ''; last = 0; load(); }); };
-            td.appendChild(b);
-          });
-          table.appendChild(tr);
-          last = c.id;
-        });
+        showMain();
+        items = items.concat(d.comments);
+        if (d.comments.length) lastId = d.comments[d.comments.length - 1].id;
         more.hidden = d.comments.length < 50;
+        render();
       })
-      .catch(function (e) { status.textContent = e.message; });
+      .catch(function (e) {
+        if (e.status === 401 || e.status === 429) {
+          try { localStorage.removeItem(KEY); } catch (x) {}
+          token = null;
+          showLogin(e.message);
+        } else { showMain(); status.textContent = e.message; }
+      });
   }
+
+  loginForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    token = loginForm.token.value;
+    try { localStorage.setItem(KEY, token); } catch (x) {}
+    loginForm.token.value = '';
+    items = []; lastId = 0;
+    load();
+  });
+  document.getElementById('admin-logout').onclick = function () {
+    try { localStorage.removeItem(KEY); } catch (x) {}
+    token = null; items = []; lastId = 0; list.innerHTML = '';
+    showLogin('로그아웃했어요.');
+  };
+  document.querySelectorAll('.admin-tab').forEach(function (t) {
+    t.onclick = function () {
+      filter = t.getAttribute('data-filter');
+      document.querySelectorAll('.admin-tab').forEach(function (x) { x.classList.toggle('is-active', x === t); });
+      render();
+    };
+  });
   more.onclick = load;
-  load();
+
+  if (token) load(); else showLogin('');
 })();
 </script>
-</Page>
+</Base>
