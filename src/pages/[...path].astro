@@ -2,7 +2,6 @@
 // 구 _layouts/post.html — URL: /:year/:month/:day/:title/ (Jekyll과 동일)
 import { render } from 'astro:content';
 import Base from '../layouts/Base.astro';
-import Share from '../components/Share.astro';
 import Comments from '../components/Comments.astro';
 import { getPosts, formatDateLong, isoSeoul, tagPath, decodeEntities, type Post } from '../lib/posts';
 
@@ -23,7 +22,6 @@ const { Content } = await render(post.entry);
       image={post.image} author={post.author} tags={post.tags} date={post.date} type="article">
 <div id="navbar" class="container">
     <h5><a id="link-back" href="/">Back to Posts</a></h5>
-    <Share url={post.url} />
 </div>
 
 <div id="cover" class="container" style={post.image ? `background-image: url(${post.image});` : undefined}>

@@ -7,8 +7,6 @@ export const site = {
   image: '/assets/images/default_blog_cover.jpg',
   paginate: 10,
   gaMeasurementId: 'G-8MPYXFJ7VV',
-  github: { username: 'wookje' },
-  facebook: { username: 'wookje' },
   // 댓글 스팸 방지용 Cloudflare Turnstile site key (공개값). 비워두면 위젯 없이 동작.
   turnstileSiteKey: '',
 };

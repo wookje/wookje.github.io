@@ -23,7 +23,7 @@ export const GET: APIRoute = async () => {
     <title>${esc(site.title)}</title>
     <description>${esc(site.description)}</description>
     <link>${site.url}/</link>
-    <atom:link href="${site.url}/rss/" rel="self" type="application/rss+xml"/>
+    <atom:link href="${site.url}/rss.xml" rel="self" type="application/rss+xml"/>
     <pubDate>${now}</pubDate>
     <lastBuildDate>${now}</lastBuildDate>
     <generator>Astro</generator>${items}

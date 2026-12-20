@@ -1,7 +1,6 @@
 ---
 // 구 _layouts/tag.html / author.html 공용
 import Base from '../layouts/Base.astro';
-import Share from './Share.astro';
 import Item from './Item.astro';
 import Pagination from './Pagination.astro';
 import type { Post } from '../lib/posts';
@@ -18,7 +17,6 @@ const { kind, url, heading, name, posts, authorImage } = Astro.props;
 <Base layout={kind} url={url}>
 <div id="navbar" class="container">
     <h5><a id="link-back" href="/">Main</a></h5>
-    <Share url={url} />
 </div>
 
 {kind === 'tag' ? (
