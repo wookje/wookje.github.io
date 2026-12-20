@@ -30,17 +30,17 @@ const { Content } = await render(post.entry);
     <div>
         <h1>{post.title}</h1>
         <p class="post-cover-date"><time datetime={isoSeoul(post.date)}>{formatDateLong(post.date)}</time></p>
+        {post.tags.length > 0 && (
+            <p class="post-cover-tags">
+                {post.tags.map((tag) => <a href={tagPath(tag)} title={tag} class={`tag tag-${tag}`}>{tag}</a>)}
+            </p>
+        )}
     </div>
 </div>
 
 <div id="content" class="container post" role="main">
     <div id="post-content">
         <Content />
-        {post.tags.length > 0 && (
-            <p class="post-tags">
-                {post.tags.map((tag) => <a href={tagPath(tag)} title={tag} class={`tag tag-${tag}`}>{tag}</a>)}
-            </p>
-        )}
     </div>
 
     {post.comments && <Comments slug={decodeURIComponent(post.url)} />}
