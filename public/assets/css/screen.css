@@ -1800,7 +1800,8 @@ body.post-template #post-content {
 .post-meta-name { font-size: 15px; }
 .post-meta-sep { color: rgba(255, 255, 255, 0.5); }
 
-body.post-template #post-content { padding-top: 56px; }
+body.post-template #post-content { padding-top: 56px; border-bottom: 0; }
+.post-meta-views { color: rgba(255, 255, 255, 0.82); }
 
 @media (max-width: 720px) {
     #post-header { padding: 96px 20px 20px; }

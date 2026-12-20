@@ -6,6 +6,8 @@
 //   DELETE /api/comments/:id   { password }          댓글 삭제 (관리자는 토큰만)
 //   PATCH  /api/comments/:id   { status }            숨김/복구 (관리자)
 //   GET    /api/admin/comments?before=<id>           최근 댓글 (관리자)
+//   GET    /api/views?slug=...                       조회수
+//   POST   /api/views   { slug }                     조회수 +1 (봇은 세지 않음)
 import {
   type Env, type CommentRow, LIMITS, json, error, hmac, randomSalt, isAdmin, timingSafeEqual,
   normalizeSlug, encodePath, verifyTurnstile, publicComment, listCacheKey,
@@ -147,6 +149,38 @@ async function adminList(request: Request, env: Env): Promise<Response> {
   return json({ comments: results }, 200, { 'Cache-Control': 'no-store' });
 }
 
+const BOT_UA = /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|headless|lighthouse|monitor/i;
+
+async function getViews(request: Request, env: Env): Promise<Response> {
+  const slug = normalizeSlug(new URL(request.url).searchParams.get('slug'));
+  if (!slug) return error('잘못된 글 주소예요.');
+  const row = await env.DB.prepare(`SELECT views FROM post_views WHERE post_slug = ?1`).bind(slug).first<{ views: number }>();
+  return json({ views: row?.views ?? 0 }, 200, { 'Cache-Control': 'no-store' });
+}
+
+async function addView(request: Request, env: Env): Promise<Response> {
+  let input: { slug?: unknown } = {};
+  try { input = await request.json(); } catch { return error('요청 형식이 올바르지 않아요.'); }
+  const slug = normalizeSlug(input.slug);
+  if (!slug) return error('잘못된 글 주소예요.');
+
+  if (BOT_UA.test(request.headers.get('User-Agent') ?? '')) {
+    const row = await env.DB.prepare(`SELECT views FROM post_views WHERE post_slug = ?1`).bind(slug).first<{ views: number }>();
+    return json({ views: row?.views ?? 0 });
+  }
+
+  // 실제로 존재하는 글만 센다
+  const page = await env.ASSETS.fetch(new URL(encodePath(slug), request.url));
+  if (page.status !== 200) return error('존재하지 않는 글이에요.', 404);
+
+  const row = await env.DB.prepare(
+    `INSERT INTO post_views (post_slug, views) VALUES (?1, 1)
+     ON CONFLICT (post_slug) DO UPDATE SET views = views + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+     RETURNING views`,
+  ).bind(slug).first<{ views: number }>();
+  return json({ views: row?.views ?? 0 }, 200, { 'Cache-Control': 'no-store' });
+}
+
 export default {
   async fetch(request, env, ctx): Promise<Response> {
     const { pathname } = new URL(request.url);
@@ -166,6 +200,11 @@ export default {
         return error('허용되지 않는 요청이에요.', 405);
       }
       if (pathname === '/api/admin/comments' && method === 'GET') return await adminList(request, env);
+      if (pathname === '/api/views') {
+        if (method === 'GET') return await getViews(request, env);
+        if (method === 'POST') return await addView(request, env);
+        return error('허용되지 않는 요청이에요.', 405);
+      }
     } catch (e) {
       console.error(e);
       return error('서버 오류가 났어요.', 500);

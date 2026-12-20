@@ -41,6 +41,7 @@ const author = (authors as Record<string, { name: string; title: string; image: 
             </a>
             <span class="post-meta-sep">·</span>
             <time class="post-meta-date" datetime={isoSeoul(post.date)}>{formatDateDots(post.date)}</time>
+            <span class="post-meta-views" hidden><span class="post-meta-sep">·</span> 조회 <span class="post-meta-views-n"></span></span>
         </div>
     </div>
     <div id="post-content">
@@ -68,6 +69,28 @@ const author = (authors as Record<string, { name: string; title: string; image: 
         </div>
     )}
 </div>
+
+<script is:inline define:vars={{ slug: decodeURIComponent(post.url) }}>
+// 조회수: 같은 브라우저에서 24시간에 한 번만 센다
+(function () {
+  var box = document.querySelector('.post-meta-views');
+  if (!box || !window.fetch) return;
+  var key = 'wv:' + slug, now = Date.now(), last = 0;
+  try { last = Number(localStorage.getItem(key) || 0); } catch (e) {}
+  var count = now - last > 864e5;
+  var req = count
+    ? fetch('/api/views', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug: slug }) })
+    : fetch('/api/views?slug=' + encodeURIComponent(slug));
+  req.then(function (r) { if (!r.ok) throw 0; return r.json(); })
+     .then(function (d) {
+       if (typeof d.views !== 'number') return;
+       if (count) { try { localStorage.setItem(key, String(now)); } catch (e) {} }
+       box.querySelector('.post-meta-views-n').textContent = d.views.toLocaleString('ko-KR');
+       box.hidden = false;
+     })
+     .catch(function () {});
+})();
+</script>
 
 <div id="lightbox">
     <div id="lightbox-image"></div>
