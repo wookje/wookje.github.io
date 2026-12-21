@@ -345,8 +345,8 @@ body.admin-template #content.admin-page { margin-top: 40px; margin-bottom: 80px;
       })
       .catch(function (e) {
         if (e.status === 401 || e.status === 429) {
-          try { localStorage.removeItem(KEY); } catch (x) {}
-          token = null;
+          // 잠김(429)은 비밀번호가 틀렸다는 뜻이 아니라서 저장된 값을 지우지 않는다
+          if (e.status === 401) { try { localStorage.removeItem(KEY); } catch (x) {} token = null; }
           showLogin(e.message);
         } else { showMain(); status.textContent = e.message; }
       });
@@ -398,14 +398,19 @@ body.admin-template #content.admin-page { margin-top: 40px; margin-bottom: 80px;
     var m = Math.floor(s / 60); if (m < 60) return m + '분 ' + (s % 60) + '초';
     return Math.floor(m / 60) + '시간 ' + (m % 60) + '분';
   }
-  function pageHref(path) { return path.split('/').map(function (x) { return encodeURIComponent(x); }).join('/'); }
+  // 이 사이트 안의 경로로만 링크한다 ('//evil.com' 같은 주소는 링크하지 않음)
+  function pageHref(path) {
+    if (typeof path !== 'string' || path.charAt(0) !== '/' || path.charAt(1) === '/' || path.indexOf('\\') >= 0) return null;
+    var href = path.split('/').map(function (x) { return encodeURIComponent(x); }).join('/');
+    try { return new URL(href, location.origin).origin === location.origin ? href : null; } catch (e) { return null; }
+  }
   function pageTitle(h) {
     var key = h.post_slug || h.path;
     if (titles[key]) return titles[key];
     if (h.page_type === 'home') return '메인';
     if (h.page_type === 'list') return '메인 ' + (h.path.match(/\/page\/(\d+)/) || [0, ''])[1] + '쪽';
     if (h.page_type === 'tag') return '태그: ' + h.path.replace(/^\/tags\/|\/$/g, '');
-    if (h.title && h.title !== 'Wookje blog') return h.title;
+    // 방문자 브라우저가 보낸 제목은 지어낼 수 있어서 보여주지 않는다
     return h.path;
   }
   function place(h) {
@@ -453,7 +458,7 @@ body.admin-template #content.admin-page { margin-top: 40px; margin-bottom: 80px;
     if (!pages.length) pl.appendChild(el('li', 'admin-empty', '기록이 없어요.'));
     pages.forEach(function (p) {
       var li = el('li');
-      var a = el('a', null, pageTitle(p)); a.href = pageHref(p.path); a.title = p.path;
+      var a = el('a', null, pageTitle(p)); if (pageHref(p.path)) a.href = pageHref(p.path); a.title = p.path;
       li.appendChild(a);
       li.appendChild(el('span', 'n', num(p.views) + '회 · ' + num(p.visitors) + '명'));
       pl.appendChild(li);
@@ -491,7 +496,7 @@ body.admin-template #content.admin-page { margin-top: 40px; margin-bottom: 80px;
       top.appendChild(el('span', 'admin-hit-time', fmt(h.created_at)));
       li.appendChild(top);
 
-      var a = el('a', 'admin-hit-page', pageTitle(h)); a.href = pageHref(h.path); a.title = h.path;
+      var a = el('a', 'admin-hit-page', pageTitle(h)); if (pageHref(h.path)) a.href = pageHref(h.path); a.title = h.path;
       a.appendChild(el('em', null, TYPE[h.page_type] || h.page_type || ''));
       li.appendChild(a);
 
@@ -551,7 +556,13 @@ body.admin-template #content.admin-page { margin-top: 40px; margin-bottom: 80px;
           renderDaily(d.daily || []);
           renderTops(d.topPages || [], d.topRefs || []);
           document.getElementById('st-total').textContent = num(d.totalPostViews);
-          document.getElementById('admin-keep').textContent = '방문 기록은 ' + d.keepDays + '일 동안 보관돼요. 방문자는 브라우저에 저장된 무작위 ID, 세션은 30분 동안 활동이 없으면 새로 시작해요. 크롤러·자동화 브라우저·데이터센터 IP(한국 시간대 제외)는 기록하지도, 조회수에 넣지도 않아요.';
+          document.getElementById('admin-keep').textContent = '방문 기록은 ' + d.keepDays + '일 동안 보관돼요. 방문자는 브라우저에 저장된 무작위 ID, 세션은 30분 동안 활동이 없으면 새로 시작해요. 크롤러·자동화 브라우저·데이터센터 IP(한국 시간대 제외)는 기록하지도, 조회수에 넣지도 않아요. 조회수는 같은 방문자 24시간에 한 번, 같은 IP 는 글마다 하루 3번까지만 세요.';
+          viewsBox.querySelectorAll('.admin-cleanup-note').forEach(function (x) { x.remove(); });
+          (d.cleanups || []).forEach(function (c) {
+            if (c.state !== 'done') return;
+            var n = el('p', 'admin-note admin-cleanup-note', '자동 정리 (' + fmt(c.done_at) + '): 크롤러·자동화로 보이는 지난 방문 기록 ' + num(c.hits) + '개를 지우고, 그 기록으로 올라간 글 조회수 ' + num(c.views) + '을 뺐어요.');
+            document.getElementById('admin-keep').after(n);
+          });
         }
         renderHits(d.hits || []);
         if (d.hits && d.hits.length) logsLast = d.hits[d.hits.length - 1].id;

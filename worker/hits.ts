@@ -2,23 +2,25 @@
 //   POST /api/hit      모든 페이지가 열릴 때. 글이면 (24시간 1회) 조회수도 올린다.
 //   POST /api/hit/end  페이지를 떠날 때 머문 시간·스크롤 (navigator.sendBeacon)
 //   GET  /api/admin/hits  관리자: 기록 목록 + 요약
-import { type Env, json, error, hmac, adminAuth, adminError, encodePath } from './lib';
+import { type Env, json, error, hmac, adminAuth, adminError, encodePath, readObject, clientIp, ipKey, rateLimited, isAdminRequest } from './lib';
 
 export const HIT_KEEP_DAYS = 90;
-const BOT_UA = /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|headless|lighthouse|monitor|python-requests|curl\/|wget/i;
+// bot: 'Googlebot/2.1', 'SemrushBot;', 'Slackbot-…' 같은 형태만. 'CUBOT' 휴대폰 이름은 제외
+const BOT_UA = /\bbot\b|(?<!cu)bot[\/\-_;)]|\+https?:\/\/|crawl|spider|slurp|preview|facebookexternalhit|embedly|headless|lighthouse|monitor|python-requests|curl\/|wget/i;
 const OWN_HOSTS = /(^|\.)wookje\.dance$|\.workers\.dev$|^localhost$|^127\.0\.0\.1$/i;
 const PAGE_TYPES = new Set(['post', 'home', 'list', 'tag', 'author', 'page', 'admin', '404', 'other']);
 const POST_PATH = /^\/\d{4}\/\d{2}\/\d{2}\/[^/]+\/$/;
 
-// 클라우드·호스팅 회사 네트워크 (사람이 집·회사·휴대폰에서 쓰는 통신사가 아님)
-const DATACENTER_ORG = /amazon|aws|google (llc|cloud)|microsoft|azure|digitalocean|ovh|hetzner|linode|akamai|vultr|choopa|oracle|alibaba|aliyun|tencent|huawei cloud|contabo|leaseweb|m247|datacamp|scaleway|cloudflare|fastly|zscaler|psychz|hostroyale|hostinger|ionos|hostwinds|colocrossing|quadranet|g-core|gcore|kamatera|servers\.com|packet host|equinix|upcloud|netcup|hivelocity|webnx|tzulo|sharktech|bytedance|byteplus|amazon\.com|selectel|timeweb|fly\.io|render|vercel|heroku/i;
+// 클라우드·호스팅 회사 네트워크 (사람이 집·회사·휴대폰에서 쓰는 통신사가 아님).
+// Akamai·Cloudflare·Fastly(iCloud 비공개 릴레이, WARP)와 Zscaler(회사 보안 프록시)는 실제 사람이 많이 써서 넣지 않는다.
+const DATACENTER_ORG = /amazon|aws|google (llc|cloud)|microsoft|azure|digitalocean|ovh|hetzner|linode|vultr|choopa|oracle|alibaba|aliyun|tencent|huawei cloud|contabo|leaseweb|m247|datacamp|scaleway|psychz|hostroyale|hostinger|ionos|hostwinds|colocrossing|quadranet|g-core|gcore|kamatera|servers\.com|packet host|equinix|upcloud|netcup|hivelocity|webnx|tzulo|sharktech|bytedance|byteplus|selectel|timeweb|fly\.io|render|vercel|heroku/i;
 const HEADLESS_UA = /HeadlessChrome|PhantomJS|Puppeteer|Playwright|Selenium|Electron|SlimerJS|Splash/i;
 
 /**
  * 크롤러·자동화 브라우저로 보이면 true → 기록도, 조회수도 남기지 않는다.
  * 한국 시간대(Asia/Seoul) 브라우저는 데이터센터·VPN IP 라도 사람으로 본다.
  */
-function isAutomated(ua: string, input: Record<string, unknown>, asOrg: unknown): boolean {
+export function isAutomated(ua: string, input: Record<string, unknown>, asOrg: unknown): boolean {
   if (!ua || BOT_UA.test(ua) || HEADLESS_UA.test(ua)) return true;
   if (input.wd === true) return true; // navigator.webdriver
   const tz = typeof input.tz === 'string' ? input.tz : '';
@@ -35,10 +37,32 @@ const int = (v: unknown, max: number): number | null =>
 const id = (v: unknown): string | null =>
   typeof v === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(v) ? v : null;
 
+/** 이 사이트 안의 경로만 받는다. '//evil.com' 처럼 다른 사이트로 가는 주소는 거부 */
 function decodePath(p: unknown): string | null {
   if (typeof p !== 'string' || !p.startsWith('/') || p.length > 500) return null;
   try { p = decodeURIComponent(p); } catch { /* 그대로 */ }
-  return (p as string).slice(0, 300);
+  const s = p as string;
+  if (s.startsWith('//') || /[\\\u0000-\u001f\u007f]/.test(s)) return null;
+  return s.slice(0, 300);
+}
+
+// 무료 D1 은 하루 쓰기 10만 행이 한도라, 방문 기록이 하루 이만큼 넘으면 기록·조회수 집계를 멈춘다 (사이트는 그대로).
+// 하루 기준은 D1 한도가 초기화되는 UTC 0시.
+export const DAILY_HIT_CAP = 6000;
+let capCache: { until: number; over: boolean } | null = null;
+async function overDailyCap(env: Env): Promise<boolean> {
+  const now = Date.now();
+  if (capCache && capCache.until > now) return capCache.over;
+  // AUTOINCREMENT id 라서 (가장 큰 id - 오늘 첫 id) 로 오늘 들어온 수를 행 두 개만 읽고 셀 수 있다
+  const day = new Date().toISOString().slice(0, 10) + 'T00:00:00Z';
+  const [first, last] = await env.DB.batch<{ id: number }>([
+    env.DB.prepare(`SELECT id FROM hits WHERE created_at >= ?1 ORDER BY created_at LIMIT 1`).bind(day),
+    env.DB.prepare(`SELECT MAX(id) AS id FROM hits`),
+  ]);
+  const a = first.results[0]?.id, b = last.results[0]?.id;
+  const over = a != null && b != null && b - a + 1 >= DAILY_HIT_CAP;
+  capCache = { until: now + 30_000, over };
+  return over;
 }
 
 export function deviceOf(ua: string): string {
@@ -93,18 +117,35 @@ function externalReferrer(ref: unknown): { host: string; path: string } | null {
   } catch { return null; }
 }
 
-async function readJson(request: Request): Promise<Record<string, unknown>> {
-  try { return JSON.parse(await request.text()); } catch { return {}; }
+
+/**
+ * 서버 쪽 중복 확인: 같은 방문자 ID 가 24시간 안에 이 글 조회수를 올렸거나,
+ * 같은 IP 가 24시간 안에 이 글 조회수를 3번 올렸으면 더 세지 않는다 (방문자 ID 는 지어낼 수 있어서).
+ */
+const PER_IP_POST_VIEWS_PER_DAY = 3;
+async function seenRecently(env: Env, postSlug: string, visitorId: string | null, ipHash: string): Promise<boolean> {
+  const r = await env.DB.prepare(
+    `SELECT COALESCE(SUM(visitor_id = ?2), 0) AS v, COALESCE(SUM(ip_hash = ?3), 0) AS i FROM hits
+      WHERE post_slug = ?1 AND counted = 1 AND created_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-1 day')`,
+  ).bind(postSlug, visitorId, ipHash).first<{ v: number; i: number }>();
+  return (r?.v ?? 0) > 0 || (r?.i ?? 0) >= PER_IP_POST_VIEWS_PER_DAY;
 }
 
 export async function handleHit(request: Request, env: Env, ctx: ExecutionContext, legacy?: { slug: string; ref: unknown }): Promise<Response> {
-  const input = legacy ? { path: legacy.slug, ref: legacy.ref, count: true, type: 'post' } : await readJson(request);
+  const ip = clientIp(request);
+  if (await rateLimited(env.HIT_LIMIT, `h:${ipKey(ip)}`)) return error('잠시 후에 다시 시도해주세요.', 429);
+  const input: Record<string, unknown> = legacy
+    ? { path: legacy.slug, ref: legacy.ref, count: true, type: 'post' }
+    : (await readObject(request)) ?? {};
   const path = decodePath(input.path);
   if (!path) return error('잘못된 주소예요.');
   const ua = request.headers.get('User-Agent') ?? '';
   const cf = ((request as unknown as { cf?: Record<string, unknown> }).cf ?? {}) as Record<string, unknown>;
   // 예전 글 페이지가 보내는 요청(legacy)은 시간대 정보가 없어서 UA 로만 판단
   const isBot = legacy ? (!ua || BOT_UA.test(ua) || HEADLESS_UA.test(ua)) : isAutomated(ua, input, cf.asOrganization);
+  const skip = isBot || await overDailyCap(env);
+  const ipHash = await hmac(env.HASH_PEPPER ?? '', `ip:${ip}`);
+  const visitorId = id(input.vid);
 
   let type = typeof input.type === 'string' && PAGE_TYPES.has(input.type) ? input.type : 'other';
   const postSlug = POST_PATH.test(path) ? path : null;
@@ -115,7 +156,7 @@ export async function handleHit(request: Request, env: Env, ctx: ExecutionContex
   let views: number | null = null;
   let counted = 0;
   if (postSlug) {
-    if (input.count === true && !isBot) {
+    if (input.count === true && !skip && !(await seenRecently(env, postSlug, visitorId, ipHash))) {
       const page = await env.ASSETS.fetch(new URL(encodePath(postSlug), request.url));
       if (page.status === 200) {
         const row = await env.DB.prepare(
@@ -132,10 +173,7 @@ export async function handleHit(request: Request, env: Env, ctx: ExecutionContex
       views = row?.views ?? 0;
     }
   }
-  if (isBot) return json({ id: null, views }, 200, { 'Cache-Control': 'no-store' });
-
-  const ip = request.headers.get('CF-Connecting-IP') ?? '0.0.0.0';
-  const ipHash = await hmac(env.HASH_PEPPER ?? '', `ip:${ip}`);
+  if (skip) return json({ id: null, views }, 200, { 'Cache-Control': 'no-store' });
   const u = parseUA(ua);
   const ref = externalReferrer(input.ref);
   const prev = typeof input.ref === 'string' && !ref ? (() => {
@@ -156,7 +194,7 @@ export async function handleHit(request: Request, env: Env, ctx: ExecutionContex
      RETURNING id`,
   ).bind(
     path, type, postSlug, str(input.title, 200), counted,
-    id(input.vid), id(input.sid), input.newVisitor === true ? 1 : 0, input.newSession === true ? 1 : 0, input.admin === true ? 1 : 0, ipHash,
+    visitorId, id(input.sid), input.newVisitor === true ? 1 : 0, input.newSession === true ? 1 : 0, (await isAdminRequest(request, env)) ? 1 : 0, ipHash,
     ref?.host ?? null, ref?.path ?? null, prev, str(utm.source, 100), str(utm.medium, 100), str(utm.campaign, 100),
     str(cf.country, 8), str(cf.region, 80), str(cf.city, 80), str(cf.asOrganization, 120), str(cf.colo, 8),
     deviceOf(ua), u.browser, u.browserVersion, u.os, u.osVersion, ua.slice(0, 400),
@@ -176,7 +214,8 @@ export async function handleHit(request: Request, env: Env, ctx: ExecutionContex
 
 /** 떠날 때: 같은 방문자 ID 로 보낸 경우에만 갱신 */
 export async function handleHitEnd(request: Request, env: Env): Promise<Response> {
-  const input = await readJson(request);
+  if (await rateLimited(env.HIT_LIMIT, `h:${ipKey(clientIp(request))}`)) return new Response(null, { status: 204 });
+  const input = (await readObject(request)) ?? {};
   const hitId = typeof input.id === 'number' ? input.id : NaN;
   const vid = id(input.vid);
   if (!Number.isInteger(hitId) || !vid) return new Response(null, { status: 204 });
@@ -222,7 +261,7 @@ export async function adminHits(request: Request, env: Env, ctx: ExecutionContex
 
   const since14 = `created_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-14 days')`;
   const since7 = `created_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-7 days')`;
-  const [hits, daily, topPages, topRefs, totals] = await env.DB.batch([
+  const [hits, daily, topPages, topRefs, totals, cleanups] = await env.DB.batch([
     list,
     env.DB.prepare(
       `SELECT date(created_at, '+9 hours') AS day, COUNT(*) AS views,
@@ -239,6 +278,7 @@ export async function adminHits(request: Request, env: Env, ctx: ExecutionContex
          GROUP BY host ORDER BY views DESC LIMIT 8`,
     ).bind(...binds),
     env.DB.prepare(`SELECT COALESCE(SUM(views), 0) AS total FROM post_views`),
+    env.DB.prepare(`SELECT name, state, hits, views, done_at FROM maintenance WHERE state = 'done' AND hits > 0 ORDER BY done_at DESC LIMIT 5`),
   ]);
   return json({
     hits: hits.results,
@@ -247,5 +287,6 @@ export async function adminHits(request: Request, env: Env, ctx: ExecutionContex
     topRefs: topRefs.results,
     totalPostViews: (totals.results?.[0] as { total?: number } | undefined)?.total ?? 0,
     keepDays: HIT_KEEP_DAYS,
+    cleanups: cleanups.results,
   }, 200, { 'Cache-Control': 'no-store' });
 }

@@ -29,3 +29,15 @@ enabled = true
 type = "Text"
 globs = ["**/*.sql"]
 fallthrough = true
+
+# IP별 요청 속도 제한 (무료). 방문 기록은 1분에 60번, 댓글 작성·삭제 시도는 1분에 10번까지.
+# 각 Cloudflare 데이터센터 안에서 세는 대략적인 제한이라, 하루 상한(worker/hits.ts)과 함께 쓴다.
+[[ratelimits]]
+name = "HIT_LIMIT"
+namespace_id = "1001"
+simple = { limit = 60, period = 60 }
+
+[[ratelimits]]
+name = "WRITE_LIMIT"
+namespace_id = "1002"
+simple = { limit = 10, period = 60 }

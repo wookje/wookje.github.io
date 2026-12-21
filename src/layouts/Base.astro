@@ -141,7 +141,7 @@ const pageType =
   var q = {}; try { q = new URLSearchParams(location.search); } catch (e) { q = { get: function () { return null; } }; }
   var payload = {
     path: path, type: type, title: document.title, ref: document.referrer || '',
-    vid: vid, sid: sid, newVisitor: newVisitor, newSession: newSession, count: count, admin: !!get('wookje_admin_token'),
+    vid: vid, sid: sid, newVisitor: newVisitor, newSession: newSession, count: count,
     lang: navigator.language || '', tz: (window.Intl && Intl.DateTimeFormat().resolvedOptions().timeZone) || '',
     sw: screen.width, sh: screen.height, vw: window.innerWidth, vh: window.innerHeight, dpr: window.devicePixelRatio || 1,
     scheme: window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
@@ -159,7 +159,10 @@ const pageType =
   window.addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 
-  fetch('/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), keepalive: true })
+  // 관리자 본인 방문은 서버가 토큰으로 확인해서 '내 방문'으로 표시한다
+  var hdr = { 'Content-Type': 'application/json' }, adminToken = get('wookje_admin_token');
+  if (adminToken) hdr.Authorization = 'Bearer ' + adminToken;
+  fetch('/api/hit', { method: 'POST', headers: hdr, body: JSON.stringify(payload), keepalive: true })
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (d) {
       if (!d) return;

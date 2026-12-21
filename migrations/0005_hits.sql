@@ -55,5 +55,7 @@ CREATE INDEX IF NOT EXISTS idx_hits_session ON hits (session_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_hits_post    ON hits (post_slug, created_at);
 
 -- 이전 조회 로그(view_log)를 옮긴다. legacy_id 가 UNIQUE 라 여러 번 실행돼도 한 번만 들어간다.
+-- 이미 옮겼으면 view_log 를 다시 읽지 않는다 (Worker 가 뜰 때마다 실행되므로 읽기 양을 아낀다).
 INSERT OR IGNORE INTO hits (legacy_id, created_at, path, page_type, post_slug, counted, ip_hash, country, device, referrer_host)
-  SELECT id, created_at, post_slug, 'post', post_slug, 1, ip_hash, country, device, referrer FROM view_log;
+  SELECT id, created_at, post_slug, 'post', post_slug, 1, ip_hash, country, device, referrer FROM view_log
+   WHERE NOT EXISTS (SELECT 1 FROM hits WHERE legacy_id IS NOT NULL);
