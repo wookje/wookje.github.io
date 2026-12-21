@@ -6,9 +6,10 @@ import m0001 from '../migrations/0001_comments.sql';
 import m0002 from '../migrations/0002_post_views.sql';
 import m0003 from '../migrations/0003_auth_failures.sql';
 import m0004 from '../migrations/0004_view_log.sql';
+import m0005 from '../migrations/0005_hits.sql';
 import type { Env } from './lib';
 
-const MIGRATIONS = [m0001, m0002, m0003, m0004];
+const MIGRATIONS = [m0001, m0002, m0003, m0004, m0005];
 
 function statements(sql: string): string[] {
   return sql

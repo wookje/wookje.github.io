@@ -26,6 +26,16 @@ let metaImage = isArticleLike ? (image ?? site.image) : site.image;
 if (!metaImage.includes('://')) metaImage = site.url + metaImage;
 const metaType = isArticleLike ? 'article' : type;
 const a = '/assets';
+// 방문 기록용 페이지 종류
+const pageType =
+  layout === 'post' || layout === 'post2' ? 'post'
+  : layout === 'home' ? (url === '/' ? 'home' : 'list')
+  : layout === 'tag' ? 'tag'
+  : layout === 'author' ? 'author'
+  : layout === 'page' ? 'page'
+  : layout === 'admin' ? 'admin'
+  : url === '/404.html' ? '404'
+  : 'other';
 ---
 <!DOCTYPE html>
 <html>
@@ -70,7 +80,7 @@ const a = '/assets';
 <link href={`${a}/css/screen.css`} rel="stylesheet" type="text/css"/>
 <slot name="head" />
 </head>
-<body class={`${layout}-template`}>
+<body class={`${layout}-template`} data-page-type={pageType}>
 
 <Header url={url} />
 
@@ -99,6 +109,80 @@ const a = '/assets';
     </script>
   </>
 )}
+<script is:inline>
+// 방문 기록: 방문자 ID(브라우저에 저장)·세션 ID(30분 비활성이면 새로)·페이지·유입·화면 정보를 /api/hit 로 보낸다.
+// 글이면 같은 브라우저에서 24시간에 한 번만 조회수를 올린다. 떠날 때 머문 시간·스크롤을 /api/hit/end 로 보낸다.
+(function () {
+  if (!window.fetch || !window.JSON) return;
+  var LS = null;
+  try { LS = window.localStorage; LS.setItem('wk_t', '1'); LS.removeItem('wk_t'); } catch (e) { LS = null; }
+  function get(k) { try { return LS ? LS.getItem(k) : null; } catch (e) { return null; } }
+  function set(k, v) { try { if (LS) LS.setItem(k, v); } catch (e) {} }
+  function uid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    var b = new Uint8Array(16);
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(b); else for (var i = 0; i < 16; i++) b[i] = Math.random() * 256 | 0;
+    return Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+  }
+  var now = Date.now();
+  var vid = get('wk_vid'), newVisitor = false;
+  if (!vid) { vid = uid(); newVisitor = true; set('wk_vid', vid); }
+  var sid = get('wk_sid'), last = Number(get('wk_last') || 0), newSession = false;
+  if (!sid || now - last > 30 * 60 * 1000) { sid = uid(); newSession = true; set('wk_sid', sid); }
+  set('wk_last', String(now));
+
+  var type = document.body.getAttribute('data-page-type') || 'other';
+  var path = location.pathname, count = false, seenKey = null;
+  if (type === 'post') {
+    var slug = path; try { slug = decodeURIComponent(path); } catch (e) {}
+    seenKey = 'wv:' + slug;
+    count = now - Number(get(seenKey) || 0) > 24 * 3600 * 1000;
+  }
+  var q = {}; try { q = new URLSearchParams(location.search); } catch (e) { q = { get: function () { return null; } }; }
+  var payload = {
+    path: path, type: type, title: document.title, ref: document.referrer || '',
+    vid: vid, sid: sid, newVisitor: newVisitor, newSession: newSession, count: count, admin: !!get('wookje_admin_token'),
+    lang: navigator.language || '', tz: (window.Intl && Intl.DateTimeFormat().resolvedOptions().timeZone) || '',
+    sw: screen.width, sh: screen.height, vw: window.innerWidth, vh: window.innerHeight, dpr: window.devicePixelRatio || 1,
+    scheme: window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+    utm: { source: q.get('utm_source'), medium: q.get('utm_medium'), campaign: q.get('utm_campaign') }
+  };
+
+  var hitId = null, start = Date.now(), maxScroll = 0, sent = false;
+  function onScroll() {
+    var h = document.documentElement, full = Math.max(h.scrollHeight, 1);
+    var seen = (window.pageYOffset || h.scrollTop || 0) + window.innerHeight;
+    var p = Math.round(Math.min(1, seen / full) * 100);
+    if (p > maxScroll) maxScroll = p;
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  fetch('/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), keepalive: true })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      if (!d) return;
+      hitId = d.id;
+      if (count && seenKey) set(seenKey, String(now));
+      if (typeof d.views === 'number') {
+        var box = document.querySelector('.post-meta-views');
+        if (box) { box.querySelector('.post-meta-views-n').textContent = d.views.toLocaleString('ko-KR'); box.hidden = false; }
+      }
+    })
+    .catch(function () {});
+
+  function end() {
+    if (sent || hitId == null) return;
+    sent = true;
+    set('wk_last', String(Date.now()));
+    var body = JSON.stringify({ id: hitId, vid: vid, duration: Date.now() - start, scroll: maxScroll });
+    if (navigator.sendBeacon) navigator.sendBeacon('/api/hit/end', new Blob([body], { type: 'text/plain' }));
+    else fetch('/api/hit/end', { method: 'POST', body: body, keepalive: true });
+  }
+  window.addEventListener('pagehide', end);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') end(); });
+})();
+</script>
 <slot name="scripts" />
 </body>
 </html>
