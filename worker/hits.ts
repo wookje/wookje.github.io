@@ -10,6 +10,24 @@ const OWN_HOSTS = /(^|\.)wookje\.dance$|\.workers\.dev$|^localhost$|^127\.0\.0\.
 const PAGE_TYPES = new Set(['post', 'home', 'list', 'tag', 'author', 'page', 'admin', '404', 'other']);
 const POST_PATH = /^\/\d{4}\/\d{2}\/\d{2}\/[^/]+\/$/;
 
+// 클라우드·호스팅 회사 네트워크 (사람이 집·회사·휴대폰에서 쓰는 통신사가 아님)
+const DATACENTER_ORG = /amazon|aws|google (llc|cloud)|microsoft|azure|digitalocean|ovh|hetzner|linode|akamai|vultr|choopa|oracle|alibaba|aliyun|tencent|huawei cloud|contabo|leaseweb|m247|datacamp|scaleway|cloudflare|fastly|zscaler|psychz|hostroyale|hostinger|ionos|hostwinds|colocrossing|quadranet|g-core|gcore|kamatera|servers\.com|packet host|equinix|upcloud|netcup|hivelocity|webnx|tzulo|sharktech|bytedance|byteplus|amazon\.com|selectel|timeweb|fly\.io|render|vercel|heroku/i;
+const HEADLESS_UA = /HeadlessChrome|PhantomJS|Puppeteer|Playwright|Selenium|Electron|SlimerJS|Splash/i;
+
+/**
+ * 크롤러·자동화 브라우저로 보이면 true → 기록도, 조회수도 남기지 않는다.
+ * 한국 시간대(Asia/Seoul) 브라우저는 데이터센터·VPN IP 라도 사람으로 본다.
+ */
+function isAutomated(ua: string, input: Record<string, unknown>, asOrg: unknown): boolean {
+  if (!ua || BOT_UA.test(ua) || HEADLESS_UA.test(ua)) return true;
+  if (input.wd === true) return true; // navigator.webdriver
+  const tz = typeof input.tz === 'string' ? input.tz : '';
+  if (tz === 'Asia/Seoul') return false;
+  if (!tz || /^(UTC|Etc\/.*|GMT)$/i.test(tz)) return true; // 서버 기본 시간대
+  if (typeof asOrg === 'string' && DATACENTER_ORG.test(asOrg)) return true;
+  return false;
+}
+
 const str = (v: unknown, max: number): string | null =>
   typeof v === 'string' && v.length > 0 ? v.slice(0, max) : null;
 const int = (v: unknown, max: number): number | null =>
@@ -84,7 +102,9 @@ export async function handleHit(request: Request, env: Env, ctx: ExecutionContex
   const path = decodePath(input.path);
   if (!path) return error('잘못된 주소예요.');
   const ua = request.headers.get('User-Agent') ?? '';
-  const isBot = BOT_UA.test(ua);
+  const cf = ((request as unknown as { cf?: Record<string, unknown> }).cf ?? {}) as Record<string, unknown>;
+  // 예전 글 페이지가 보내는 요청(legacy)은 시간대 정보가 없어서 UA 로만 판단
+  const isBot = legacy ? (!ua || BOT_UA.test(ua) || HEADLESS_UA.test(ua)) : isAutomated(ua, input, cf.asOrganization);
 
   let type = typeof input.type === 'string' && PAGE_TYPES.has(input.type) ? input.type : 'other';
   const postSlug = POST_PATH.test(path) ? path : null;
@@ -116,7 +136,6 @@ export async function handleHit(request: Request, env: Env, ctx: ExecutionContex
 
   const ip = request.headers.get('CF-Connecting-IP') ?? '0.0.0.0';
   const ipHash = await hmac(env.HASH_PEPPER ?? '', `ip:${ip}`);
-  const cf = ((request as unknown as { cf?: Record<string, unknown> }).cf ?? {}) as Record<string, unknown>;
   const u = parseUA(ua);
   const ref = externalReferrer(input.ref);
   const prev = typeof input.ref === 'string' && !ref ? (() => {
