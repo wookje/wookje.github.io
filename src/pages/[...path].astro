@@ -79,7 +79,7 @@ const author = (authors as Record<string, { name: string; title: string; image: 
   try { last = Number(localStorage.getItem(key) || 0); } catch (e) {}
   var count = now - last > 864e5;
   var req = count
-    ? fetch('/api/views', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug: slug }) })
+    ? fetch('/api/views', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug: slug, ref: document.referrer || '' }) })
     : fetch('/api/views?slug=' + encodeURIComponent(slug));
   req.then(function (r) { if (!r.ok) throw 0; return r.json(); })
      .then(function (d) {

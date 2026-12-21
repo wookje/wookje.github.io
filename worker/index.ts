@@ -7,7 +7,8 @@
 //   PATCH  /api/comments/:id   { status }            숨김/복구 (관리자)
 //   GET    /api/admin/comments?before=<id>           최근 댓글 (관리자)
 //   GET    /api/views?slug=...                       조회수
-//   POST   /api/views   { slug }                     조회수 +1 (봇은 세지 않음)
+//   POST   /api/views   { slug, ref }                조회수 +1, 조회 로그 기록 (봇은 세지 않음)
+//   GET    /api/admin/views?before=<id>              조회 로그 + 요약 (관리자)
 import {
   type Env, type CommentRow, LIMITS, json, error, hmac, randomSalt, adminAuth, adminError, isReservedName, timingSafeEqual,
   normalizeSlug, encodePath, verifyTurnstile, publicComment, listCacheKey,
@@ -167,8 +168,28 @@ async function getViews(request: Request, env: Env): Promise<Response> {
   return json({ views: row?.views ?? 0 }, 200, { 'Cache-Control': 'no-store' });
 }
 
-async function addView(request: Request, env: Env): Promise<Response> {
-  let input: { slug?: unknown } = {};
+const VIEW_LOG_DAYS = 90;
+const OWN_HOSTS = /(^|\.)wookje\.dance$|\.workers\.dev$|^localhost$/i;
+
+function deviceOf(ua: string): string {
+  if (/ipad|tablet|(android(?!.*mobile))/i.test(ua)) return 'tablet';
+  if (/mobi|iphone|ipod|android/i.test(ua)) return 'mobile';
+  return 'desktop';
+}
+
+/** 외부 사이트에서 들어온 경우 그 도메인만 남긴다 (경로·검색어는 버림) */
+function referrerHost(ref: unknown): string | null {
+  if (typeof ref !== 'string' || !ref || ref.length > 2000) return null;
+  try {
+    const u = new URL(ref);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+    const host = u.hostname.replace(/^www\./, '').slice(0, 100);
+    return OWN_HOSTS.test(host) ? null : host;
+  } catch { return null; }
+}
+
+async function addView(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  let input: { slug?: unknown; ref?: unknown } = {};
   try { input = await request.json(); } catch { return error('요청 형식이 올바르지 않아요.'); }
   const slug = normalizeSlug(input.slug);
   if (!slug) return error('잘못된 글 주소예요.');
@@ -182,12 +203,58 @@ async function addView(request: Request, env: Env): Promise<Response> {
   const page = await env.ASSETS.fetch(new URL(encodePath(slug), request.url));
   if (page.status !== 200) return error('존재하지 않는 글이에요.', 404);
 
-  const row = await env.DB.prepare(
-    `INSERT INTO post_views (post_slug, views) VALUES (?1, 1)
-     ON CONFLICT (post_slug) DO UPDATE SET views = views + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-     RETURNING views`,
-  ).bind(slug).first<{ views: number }>();
-  return json({ views: row?.views ?? 0 }, 200, { 'Cache-Control': 'no-store' });
+  const ua = request.headers.get('User-Agent') ?? '';
+  const ip = request.headers.get('CF-Connecting-IP') ?? '0.0.0.0';
+  const ipHash = await hmac(env.HASH_PEPPER ?? '', `ip:${ip}`);
+  const country = (request as { cf?: { country?: string } }).cf?.country ?? null;
+
+  const [counter] = await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO post_views (post_slug, views) VALUES (?1, 1)
+       ON CONFLICT (post_slug) DO UPDATE SET views = views + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+       RETURNING views`,
+    ).bind(slug),
+    env.DB.prepare(`INSERT INTO view_log (post_slug, ip_hash, country, device, referrer) VALUES (?1, ?2, ?3, ?4, ?5)`)
+      .bind(slug, ipHash, country, deviceOf(ua), referrerHost(input.ref)),
+  ]);
+  // 오래된 로그 정리 (가끔만)
+  if (Math.random() < 0.02) {
+    ctx.waitUntil(env.DB.prepare(`DELETE FROM view_log WHERE created_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?1)`)
+      .bind(`-${VIEW_LOG_DAYS} days`).run());
+  }
+  const views = (counter.results?.[0] as { views?: number } | undefined)?.views ?? 0;
+  return json({ views }, 200, { 'Cache-Control': 'no-store' });
+}
+
+async function adminViews(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const auth = await adminAuth(request, env, ctx);
+  if (auth !== 'ok') return adminError(auth) ?? error('권한이 없어요.', 401);
+  const before = Number(new URL(request.url).searchParams.get('before') ?? '0');
+  const cols = 'id, post_slug, created_at, ip_hash, country, device, referrer';
+  const logStmt = before > 0
+    ? env.DB.prepare(`SELECT ${cols} FROM view_log WHERE id < ?1 ORDER BY id DESC LIMIT 100`).bind(before)
+    : env.DB.prepare(`SELECT ${cols} FROM view_log ORDER BY id DESC LIMIT 100`);
+  if (before > 0) {
+    const { results } = await logStmt.all();
+    return json({ logs: results }, 200, { 'Cache-Control': 'no-store' });
+  }
+  // 첫 페이지에는 요약도 함께 (한국 시간 기준 날짜)
+  const [logs, daily, totals] = await env.DB.batch([
+    logStmt,
+    env.DB.prepare(
+      `SELECT date(created_at, '+9 hours') AS day, COUNT(*) AS views, COUNT(DISTINCT ip_hash) AS visitors
+         FROM view_log
+        WHERE created_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-14 days')
+        GROUP BY day ORDER BY day`,
+    ),
+    env.DB.prepare(`SELECT COALESCE(SUM(views), 0) AS total FROM post_views`),
+  ]);
+  return json({
+    logs: logs.results,
+    daily: daily.results,
+    totalViews: (totals.results?.[0] as { total?: number } | undefined)?.total ?? 0,
+    keepDays: VIEW_LOG_DAYS,
+  }, 200, { 'Cache-Control': 'no-store' });
 }
 
 export default {
@@ -209,9 +276,10 @@ export default {
         return error('허용되지 않는 요청이에요.', 405);
       }
       if (pathname === '/api/admin/comments' && method === 'GET') return await adminList(request, env, ctx);
+      if (pathname === '/api/admin/views' && method === 'GET') return await adminViews(request, env, ctx);
       if (pathname === '/api/views') {
         if (method === 'GET') return await getViews(request, env);
-        if (method === 'POST') return await addView(request, env);
+        if (method === 'POST') return await addView(request, env, ctx);
         return error('허용되지 않는 요청이에요.', 405);
       }
     } catch (e) {
