@@ -34,7 +34,7 @@ npm run preview    # http://localhost:8787 (댓글 API 포함, .dev.vars 에 ADM
 | `src/lib/jekyll-url.mjs` | Jekyll 퍼머링크/slug 규칙 재현 |
 | `src/plugins/rehype-rouge-like.mjs` | 코드 블록을 rouge 와 같은 클래스로 출력 (기존 monokai.css 그대로 사용) |
 | `worker/` | 댓글 API (Cloudflare Worker). `/api/*` 만 실행되고 나머지는 정적 파일 |
-| `migrations/` | D1 스키마 |
+| `migrations/` | D1 스키마. 모두 `IF NOT EXISTS` 이고 Worker 가 시작할 때 자동 적용 (`worker/schema.ts`). 새 파일을 추가하면 `schema.ts` 에 import 한 줄 추가 |
 | `src/pages/admin.astro` | 댓글 관리 페이지 `/admin/` |
 
 ## 처음 배포하기 (한 번만)
@@ -47,10 +47,9 @@ Node 22.23.4 이상이 필요합니다 (`.node-version`).
    npx wrangler login
    npx wrangler d1 create wookje-blog
    ```
-   출력된 `database_id` 를 `wrangler.toml` 에 넣고 커밋·푸시한 뒤:
-   ```sh
-   npm run db:migrate:remote
-   ```
+   출력된 `database_id` 를 `wrangler.toml` 에 넣고 커밋·푸시합니다.
+   테이블은 Worker 가 첫 API 요청 때 `migrations/*.sql` 로 스스로 만들기 때문에 마이그레이션 명령은 필요 없습니다
+   (`npm run db:migrate:remote` 를 따로 실행해도 문제없습니다).
 
 2. **Worker 만들고 GitHub 연결** — 대시보드 → Workers & Pages → Create application → Import a repository → 이 저장소
    - Project name: **`wookje-dance`** (`wrangler.toml` 의 `name` 과 같아야 함)

@@ -23,3 +23,9 @@ migrations_dir = "migrations"
 
 [observability]
 enabled = true
+
+# 마이그레이션 SQL 을 Worker 코드에서 텍스트로 읽어 스스로 테이블을 만든다 (worker/schema.ts)
+[[rules]]
+type = "Text"
+globs = ["**/*.sql"]
+fallthrough = true

@@ -13,6 +13,7 @@ import {
   type Env, type CommentRow, LIMITS, json, error, hmac, randomSalt, adminAuth, adminError, isReservedName, timingSafeEqual,
   normalizeSlug, encodePath, verifyTurnstile, publicComment, listCacheKey,
 } from './lib';
+import { ensureSchema } from './schema';
 
 const LIST_TTL = 60; // 초
 
@@ -263,6 +264,7 @@ export default {
     const method = request.method;
 
     try {
+      if (pathname.startsWith('/api/')) await ensureSchema(env);
       if (pathname === '/api/comments') {
         if (method === 'GET') return await listComments(request, env, ctx);
         if (method === 'POST') return await createComment(request, env, ctx);
