@@ -1,5 +1,5 @@
 -- 댓글 테이블
-CREATE TABLE comments (
+CREATE TABLE IF NOT EXISTS comments (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
   post_slug     TEXT    NOT NULL,              -- 글 경로 (예: /2026/12/13/one-two/)
   parent_id     INTEGER REFERENCES comments(id),
@@ -14,6 +14,6 @@ CREATE TABLE comments (
   created_at    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 
-CREATE INDEX idx_comments_post   ON comments (post_slug, created_at);
-CREATE INDEX idx_comments_ip     ON comments (ip_hash, created_at);
-CREATE INDEX idx_comments_recent ON comments (created_at);
+CREATE INDEX IF NOT EXISTS idx_comments_post   ON comments (post_slug, created_at);
+CREATE INDEX IF NOT EXISTS idx_comments_ip     ON comments (ip_hash, created_at);
+CREATE INDEX IF NOT EXISTS idx_comments_recent ON comments (created_at);

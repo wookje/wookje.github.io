@@ -5,7 +5,8 @@ import { formatDate, tagPath } from '../lib/posts';
 import { authors } from '../data/site';
 interface Props { post: Post }
 const { post } = Astro.props;
-const author = (authors as Record<string, { name: string; image?: string }>)[post.author];
+const author = (authors as Record<string, { name: string; title?: string; image?: string }>)[post.author];
+const displayName = author?.title ?? author?.name ?? post.author;
 ---
 <li class="post-item post ">
     <a href={post.url}>
@@ -20,9 +21,9 @@ const author = (authors as Record<string, { name: string; image?: string }>)[pos
     <div class="post-meta">
         <a href={`/authors/${post.author}/`}>
             <div class="author-image" style={author?.image ? `background-image:url(${author.image});` : undefined}>
-                <span class="sr-only">{author?.name}'s profile image</span>
+                <span class="sr-only">{displayName} 프로필 사진</span>
             </div>
-            <p class="author-name">{author?.name}</p>
+            <p class="author-name">{displayName}</p>
         </a>
         <p class="post-date">{formatDate(post.date)}</p>
     </div>

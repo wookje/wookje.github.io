@@ -8,13 +8,13 @@ import { getPosts } from '../lib/posts';
 const posts = await getPosts();
 const titles = Object.fromEntries(posts.map((p) => [decodeURIComponent(p.url), p.title]));
 ---
-<Base layout="admin" url="/admin/" title="댓글 관리">
+<Base layout="admin" url="/admin/" title="관리">
 <meta slot="head" name="robots" content="noindex, nofollow" />
 
 <div id="content" class="container admin-page">
   <header class="admin-head">
-    <h1>댓글 관리</h1>
-    <p>최근 댓글을 보고 숨기거나 지울 수 있어요.</p>
+    <h1>관리</h1>
+    <p>댓글을 관리하고 방문 기록을 볼 수 있어요.</p>
   </header>
 
   <form id="admin-login" class="admin-login" hidden>
@@ -27,6 +27,15 @@ const titles = Object.fromEntries(posts.map((p) => [decodeURIComponent(p.url), p
   </form>
 
   <section id="admin-main" hidden>
+    <div class="admin-sections">
+      <div class="admin-section-tabs" role="tablist">
+        <button type="button" class="admin-section-tab is-active" data-section="comments">댓글</button>
+        <button type="button" class="admin-section-tab" data-section="views">방문 기록</button>
+      </div>
+      <button type="button" id="admin-logout" class="admin-link">로그아웃</button>
+    </div>
+
+    <div id="admin-comments">
     <div class="admin-toolbar">
       <div class="admin-tabs" role="tablist">
         <button type="button" class="admin-tab is-active" data-filter="all">전체 <span></span></button>
@@ -34,11 +43,45 @@ const titles = Object.fromEntries(posts.map((p) => [decodeURIComponent(p.url), p
         <button type="button" class="admin-tab" data-filter="hidden">숨김 <span></span></button>
         <button type="button" class="admin-tab" data-filter="deleted">삭제됨 <span></span></button>
       </div>
-      <button type="button" id="admin-logout" class="admin-link">로그아웃</button>
     </div>
     <p class="admin-msg" id="admin-status" role="alert"></p>
     <ul id="admin-list" class="admin-list"></ul>
     <div class="admin-more-row"><button type="button" id="admin-more" class="admin-btn" hidden>더 보기</button></div>
+    </div>
+
+    <div id="admin-views" hidden>
+      <div class="admin-toolbar">
+        <div class="admin-tabs">
+          <button type="button" class="admin-tab is-active" data-scope="all">전체 페이지</button>
+          <button type="button" class="admin-tab" data-scope="posts">글만</button>
+          <span id="hv-focus" class="admin-focus" hidden></span>
+        </div>
+        <label class="admin-check"><input type="checkbox" id="hv-mine" /> 내 방문 포함</label>
+      </div>
+
+      <div class="admin-stats">
+        <div class="admin-stat"><span>오늘 페이지뷰</span><strong id="st-pv">-</strong><em id="st-pv7"></em></div>
+        <div class="admin-stat"><span>오늘 방문자</span><strong id="st-uv">-</strong><em id="st-uv7"></em></div>
+        <div class="admin-stat"><span>오늘 세션</span><strong id="st-ss">-</strong><em id="st-ss7"></em></div>
+        <div class="admin-stat"><span>글 누적 조회수</span><strong id="st-total">-</strong><em>24시간 1회 기준</em></div>
+      </div>
+
+      <div class="admin-chart-wrap">
+        <p class="admin-chart-title">최근 14일 페이지뷰 <span>(한국 시간)</span></p>
+        <div class="admin-chart" id="admin-chart"></div>
+      </div>
+
+      <div class="admin-tops">
+        <div><p class="admin-chart-title">많이 본 페이지 <span>(7일)</span></p><ol id="hv-pages" class="admin-rank"></ol></div>
+        <div><p class="admin-chart-title">유입 경로 <span>(7일, 세션 시작 기준)</span></p><ol id="hv-refs" class="admin-rank"></ol></div>
+      </div>
+
+      <p class="admin-chart-title admin-logs-title">최근 방문</p>
+      <p class="admin-msg" id="admin-views-status" role="alert"></p>
+      <ul id="admin-logs" class="admin-logs"></ul>
+      <div class="admin-more-row"><button type="button" id="admin-logs-more" class="admin-btn" hidden>더 보기</button></div>
+      <p class="admin-note" id="admin-keep"></p>
+    </div>
   </section>
 </div>
 
@@ -71,7 +114,73 @@ body.admin-template #content.admin-page { margin-top: 40px; margin-bottom: 80px;
 .admin-msg { margin: 12px 0 0; font-size: 13px; color: #c0392b; }
 .admin-msg:empty { display: none; }
 
-.admin-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 36px; }
+.admin-sections { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 32px; border-bottom: 1px solid #eceef1; }
+.admin-section-tabs { display: flex; gap: 20px; }
+.admin-section-tab {
+  position: relative; padding: 10px 0 12px; border: 0; background: none; font: inherit; font-size: 15px; color: #999; cursor: pointer;
+}
+.admin-section-tab:hover { color: #1e1e1e; }
+.admin-section-tab.is-active { color: #1e1e1e; }
+.admin-section-tab.is-active::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: #1e1e1e; }
+.admin-section-tab:focus-visible { outline: 2px solid #b8bdc6; outline-offset: 2px; }
+
+.admin-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; }
+
+.admin-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 20px; }
+.admin-stat { padding: 16px 18px; border-radius: 10px; background: #f5f6f8; }
+.admin-stat span { display: block; font-size: 12px; color: #999; }
+.admin-stat strong { display: block; margin-top: 4px; font-size: 24px; font-weight: 500; color: #1e1e1e; }
+.admin-stat em { display: block; margin-top: 2px; font-style: normal; font-size: 12px; color: #aaa; }
+.admin-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #888; white-space: nowrap; cursor: pointer; }
+.admin-focus { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 6px 0 12px; border-radius: 16px; background: #eef0f3; font-size: 13px; color: #444; }
+.admin-focus[hidden] { display: none; }
+.admin-focus button { width: 22px; height: 22px; border: 0; border-radius: 11px; background: transparent; color: #888; font-size: 14px; line-height: 1; cursor: pointer; }
+.admin-focus button:hover { background: #dfe2e7; color: #1e1e1e; }
+
+.admin-chart-wrap { margin-top: 24px; }
+.admin-chart-title { margin: 0 0 10px; font-size: 13px; color: #666; }
+.admin-chart-title span { color: #aaa; }
+.admin-chart { display: grid; grid-template-columns: repeat(14, 1fr); gap: 6px; align-items: end; height: 140px; }
+.admin-bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
+.admin-bar i { display: block; width: 100%; max-width: 28px; min-height: 2px; border-radius: 4px 4px 0 0; background: #d5d9e0; }
+.admin-bar.is-today i { background: #9aa3b2; }
+.admin-bar b { margin-bottom: 4px; font-size: 11px; font-weight: 400; color: #888; }
+.admin-bar small { margin-top: 6px; font-size: 10px; color: #aaa; white-space: nowrap; }
+
+.admin-tops { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 28px; }
+.admin-rank { list-style: none; margin: 0; padding: 0; }
+.admin-rank li { display: flex; align-items: baseline; gap: 8px; padding: 7px 0; border-bottom: 1px solid #f0f1f3; font-size: 13px; color: #1e1e1e; }
+.admin-rank li a, .admin-rank li a:link, .admin-rank li a:visited { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #1e1e1e; }
+.admin-rank li span.n { flex: none; color: #888; }
+.admin-rank li span.t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-rank .admin-empty { padding: 12px 0; text-align: left; }
+
+.admin-logs-title { margin-top: 32px; }
+.admin-logs { list-style: none; margin: 0; padding: 0; border-top: 1px solid #eceef1; }
+.admin-hit { padding: 12px 2px; border-bottom: 1px solid #eceef1; font-size: 13px; color: #888; }
+.admin-hit-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.admin-chip {
+  display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border: 0; border-radius: 11px;
+  background: #f0f2f5; color: #555; font: inherit; font-size: 12px; cursor: pointer;
+}
+.admin-chip i { width: 8px; height: 8px; border-radius: 4px; }
+.admin-chip:hover { background: #e4e7ec; }
+.admin-tag { padding: 0 7px; border-radius: 9px; font-size: 11px; line-height: 18px; background: #eef0f3; color: #777; }
+.admin-tag-new { background: #e7f3ea; color: #3b7a4b; }
+.admin-tag-mine { background: #fff3d6; color: #8a6d1a; }
+.admin-hit-time { margin-left: auto; color: #aaa; white-space: nowrap; }
+.admin-hit-page { display: block; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: #1e1e1e; }
+.admin-hit-page:hover { text-decoration: underline; }
+.admin-hit-page em { margin-left: 6px; font-style: normal; font-size: 12px; color: #aaa; }
+.admin-hit-meta { margin-top: 4px; line-height: 1.6; }
+.admin-hit details { margin-top: 4px; }
+.admin-hit summary { display: inline; font-size: 12px; color: #aaa; cursor: pointer; list-style: none; }
+.admin-hit summary::-webkit-details-marker { display: none; }
+.admin-hit summary:hover { color: #1e1e1e; }
+.admin-hit dl { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 2px 12px; margin: 8px 0 0; padding: 10px 12px; border-radius: 8px; background: #f7f8fa; font-size: 12px; }
+.admin-hit dt { color: #aaa; }
+.admin-hit dd { margin: 0; color: #555; word-break: break-all; }
+.admin-note { margin: 16px 0 0; font-size: 12px; color: #aaa; text-align: center; }
 .admin-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .admin-tab {
   height: 32px; padding: 0 12px; border: 1px solid #e4e6ea; border-radius: 16px; background: #fff; color: #666;
@@ -106,6 +215,14 @@ body.admin-template #content.admin-page { margin-top: 40px; margin-bottom: 80px;
   .admin-head h1 { font-size: 22px; }
   .admin-toolbar { align-items: flex-start; margin-top: 28px; }
   .admin-item { padding: 16px; }
+  .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .admin-stat { padding: 12px; }
+  .admin-stat strong { font-size: 20px; }
+  .admin-chart { gap: 3px; height: 120px; }
+  .admin-bar b { font-size: 9px; }
+  .admin-bar small { font-size: 9px; }
+  .admin-tops { grid-template-columns: 1fr; gap: 20px; }
+  .admin-hit dl { grid-template-columns: 90px minmax(0, 1fr); }
 }
 </style>
 
@@ -133,7 +250,7 @@ body.admin-template #content.admin-page { margin-top: 40px; margin-bottom: 80px;
   function fmt(iso) {
     var d = new Date(iso);
     var p = function (n) { return String(n).padStart(2, '0'); };
-    return d.getFullYear() + '. ' + p(d.getMonth() + 1) + '. ' + p(d.getDate()) + '. ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
   function api(path, opts) {
     opts = opts || {};
@@ -160,7 +277,7 @@ body.admin-template #content.admin-page { margin-top: 40px; margin-bottom: 80px;
   function counts() {
     var c = { all: items.length, visible: 0, hidden: 0, deleted: 0 };
     items.forEach(function (x) { c[x.status] = (c[x.status] || 0) + 1; });
-    document.querySelectorAll('.admin-tab').forEach(function (t) {
+    document.querySelectorAll('#admin-comments .admin-tab').forEach(function (t) {
       t.querySelector('span').textContent = c[t.getAttribute('data-filter')] || 0;
     });
   }
@@ -228,8 +345,8 @@ body.admin-template #content.admin-page { margin-top: 40px; margin-bottom: 80px;
       })
       .catch(function (e) {
         if (e.status === 401 || e.status === 429) {
-          try { localStorage.removeItem(KEY); } catch (x) {}
-          token = null;
+          // 잠김(429)은 비밀번호가 틀렸다는 뜻이 아니라서 저장된 값을 지우지 않는다
+          if (e.status === 401) { try { localStorage.removeItem(KEY); } catch (x) {} token = null; }
           showLogin(e.message);
         } else { showMain(); status.textContent = e.message; }
       });
@@ -240,22 +357,243 @@ body.admin-template #content.admin-page { margin-top: 40px; margin-bottom: 80px;
     token = loginForm.token.value;
     try { localStorage.setItem(KEY, token); } catch (x) {}
     loginForm.token.value = '';
-    items = []; lastId = 0;
+    items = []; lastId = 0; logsLast = 0; viewsLoaded = false;
     load();
   });
   document.getElementById('admin-logout').onclick = function () {
     try { localStorage.removeItem(KEY); } catch (x) {}
-    token = null; items = []; lastId = 0; list.innerHTML = '';
+    token = null; items = []; lastId = 0; logsLast = 0; viewsLoaded = false; list.innerHTML = '';
     showLogin('로그아웃했어요.');
   };
-  document.querySelectorAll('.admin-tab').forEach(function (t) {
+  document.querySelectorAll('#admin-comments .admin-tab').forEach(function (t) {
     t.onclick = function () {
       filter = t.getAttribute('data-filter');
-      document.querySelectorAll('.admin-tab').forEach(function (x) { x.classList.toggle('is-active', x === t); });
+      document.querySelectorAll('#admin-comments .admin-tab').forEach(function (x) { x.classList.toggle('is-active', x === t); });
       render();
     };
   });
   more.onclick = load;
+
+  // ---- 방문 기록 ----
+  var viewsBox = document.getElementById('admin-views');
+  var commentsBox = document.getElementById('admin-comments');
+  var logsList = document.getElementById('admin-logs');
+  var logsMore = document.getElementById('admin-logs-more');
+  var viewsStatus = document.getElementById('admin-views-status');
+  var focusEl = document.getElementById('hv-focus');
+  var mineBox = document.getElementById('hv-mine');
+  var logsLast = 0, viewsLoaded = false;
+  var hv = { scope: 'all', visitor: null, session: null };
+  var COUNTRY = { KR: '한국', US: '미국', JP: '일본', CN: '중국', TW: '대만', HK: '홍콩', SG: '싱가포르', DE: '독일', GB: '영국', CA: '캐나다', AU: '호주', FR: '프랑스', VN: '베트남', IN: '인도', NL: '네덜란드' };
+  var DEVICE = { mobile: '모바일', tablet: '태블릿', desktop: 'PC' };
+  var TYPE = { post: '글', home: '메인', list: '목록', tag: '태그', author: '작성자', page: '페이지', admin: '관리', '404': '404', other: '기타' };
+  function kstDay(dt) { return new Date(dt.getTime() + 9 * 3600e3).toISOString().slice(0, 10); }
+  function num(n) { return Number(n || 0).toLocaleString('ko-KR'); }
+  function hue(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h % 360; }
+  function short(s) { return s ? s.replace(/-/g, '').slice(0, 4) : '----'; }
+  function dur(ms) {
+    if (ms == null) return null;
+    var s = Math.round(ms / 1000);
+    if (s < 60) return s + '초';
+    var m = Math.floor(s / 60); if (m < 60) return m + '분 ' + (s % 60) + '초';
+    return Math.floor(m / 60) + '시간 ' + (m % 60) + '분';
+  }
+  // 이 사이트 안의 경로로만 링크한다 ('//evil.com' 같은 주소는 링크하지 않음)
+  function pageHref(path) {
+    if (typeof path !== 'string' || path.charAt(0) !== '/' || path.charAt(1) === '/' || path.indexOf('\\') >= 0) return null;
+    var href = path.split('/').map(function (x) { return encodeURIComponent(x); }).join('/');
+    try { return new URL(href, location.origin).origin === location.origin ? href : null; } catch (e) { return null; }
+  }
+  function pageTitle(h) {
+    var key = h.post_slug || h.path;
+    if (titles[key]) return titles[key];
+    if (h.page_type === 'home') return '메인';
+    if (h.page_type === 'list') return '메인 ' + (h.path.match(/\/page\/(\d+)/) || [0, ''])[1] + '쪽';
+    if (h.page_type === 'tag') return '태그: ' + h.path.replace(/^\/tags\/|\/$/g, '');
+    // 방문자 브라우저가 보낸 제목은 지어낼 수 있어서 보여주지 않는다
+    return h.path;
+  }
+  function place(h) {
+    var c = h.country ? (COUNTRY[h.country] || h.country) : null;
+    var parts = [h.city, h.region && h.region !== h.city ? h.region : null, c].filter(Boolean);
+    return parts.length ? parts.join(', ') : null;
+  }
+  function source(h) {
+    if (h.referrer_host) return h.referrer_host + (h.referrer_path && h.referrer_path !== '/' ? h.referrer_path : '');
+    if (h.prev_path) return '← ' + (titles[h.prev_path] || h.prev_path);
+    return '직접';
+  }
+
+  function renderDaily(daily) {
+    var byDay = {};
+    daily.forEach(function (d) { byDay[d.day] = d; });
+    var days = [], now = new Date();
+    for (var i = 13; i >= 0; i--) days.push(kstDay(new Date(now.getTime() - i * 864e5)));
+    var max = 1;
+    days.forEach(function (d) { if (byDay[d]) max = Math.max(max, byDay[d].views); });
+    var chart = document.getElementById('admin-chart');
+    chart.innerHTML = '';
+    days.forEach(function (d, idx) {
+      var x = byDay[d] || { views: 0, visitors: 0, sessions: 0 };
+      var bar = el('div', 'admin-bar' + (idx === 13 ? ' is-today' : ''));
+      bar.title = d + ' · 페이지뷰 ' + x.views + ' · 방문자 ' + x.visitors + ' · 세션 ' + x.sessions;
+      bar.appendChild(el('b', null, x.views ? String(x.views) : ''));
+      var col = el('i'); col.style.height = Math.max(2, Math.round(x.views / max * 100)) + '%';
+      bar.appendChild(col);
+      bar.appendChild(el('small', null, Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10))));
+      chart.appendChild(bar);
+    });
+    var t = byDay[days[13]] || { views: 0, visitors: 0, sessions: 0 };
+    var w = days.slice(7).reduce(function (a, d) { var x = byDay[d]; if (x) { a.v += x.views; a.u += x.visitors; a.s += x.sessions; } return a; }, { v: 0, u: 0, s: 0 });
+    document.getElementById('st-pv').textContent = num(t.views);
+    document.getElementById('st-uv').textContent = num(t.visitors);
+    document.getElementById('st-ss').textContent = num(t.sessions);
+    document.getElementById('st-pv7').textContent = '7일 ' + num(w.v);
+    document.getElementById('st-uv7').textContent = '7일 일별 합 ' + num(w.u);
+    document.getElementById('st-ss7').textContent = '7일 ' + num(w.s);
+  }
+
+  function renderTops(pages, refs) {
+    var pl = document.getElementById('hv-pages'); pl.innerHTML = '';
+    if (!pages.length) pl.appendChild(el('li', 'admin-empty', '기록이 없어요.'));
+    pages.forEach(function (p) {
+      var li = el('li');
+      var a = el('a', null, pageTitle(p)); if (pageHref(p.path)) a.href = pageHref(p.path); a.title = p.path;
+      li.appendChild(a);
+      li.appendChild(el('span', 'n', num(p.views) + '회 · ' + num(p.visitors) + '명'));
+      pl.appendChild(li);
+    });
+    var rl = document.getElementById('hv-refs'); rl.innerHTML = '';
+    if (!refs.length) rl.appendChild(el('li', 'admin-empty', '기록이 없어요.'));
+    refs.forEach(function (r) {
+      var li = el('li');
+      li.appendChild(el('span', 't', r.host || '직접 / 알 수 없음'));
+      li.appendChild(el('span', 'n', num(r.views)));
+      rl.appendChild(li);
+    });
+  }
+
+  function chip(kind, value, label) {
+    var b = el('button', 'admin-chip');
+    b.type = 'button';
+    var dot = el('i'); dot.style.background = 'hsl(' + hue(value || '') + ', 55%, ' + (kind === 'visitor' ? '55%' : '72%') + ')';
+    b.appendChild(dot);
+    b.appendChild(document.createTextNode(label));
+    b.title = (kind === 'visitor' ? '이 방문자의 기록만 보기' : '이 세션의 기록만 보기');
+    b.onclick = function () { if (!value) return; hv.visitor = kind === 'visitor' ? value : hv.visitor; hv.session = kind === 'session' ? value : null; reloadViews(); };
+    return b;
+  }
+
+  function renderHits(hits) {
+    hits.forEach(function (h) {
+      var li = el('li', 'admin-hit');
+      var top = el('div', 'admin-hit-top');
+      top.appendChild(chip('visitor', h.visitor_id, '방문자 ' + short(h.visitor_id)));
+      top.appendChild(chip('session', h.session_id, '세션 ' + short(h.session_id)));
+      if (h.new_visitor) top.appendChild(el('span', 'admin-tag admin-tag-new', '첫 방문'));
+      else if (h.new_session) top.appendChild(el('span', 'admin-tag', '새 세션'));
+      if (h.is_admin) top.appendChild(el('span', 'admin-tag admin-tag-mine', '내 방문'));
+      top.appendChild(el('span', 'admin-hit-time', fmt(h.created_at)));
+      li.appendChild(top);
+
+      var a = el('a', 'admin-hit-page', pageTitle(h)); if (pageHref(h.path)) a.href = pageHref(h.path); a.title = h.path;
+      a.appendChild(el('em', null, TYPE[h.page_type] || h.page_type || ''));
+      li.appendChild(a);
+
+      var bits = [place(h), DEVICE[h.device] || null,
+        [h.browser, h.browser_version].filter(Boolean).join(' ') || null,
+        [h.os, h.os_version].filter(Boolean).join(' ') || null,
+        source(h),
+        dur(h.duration_ms) ? '머문 시간 ' + dur(h.duration_ms) : null,
+        h.scroll_pct != null ? '스크롤 ' + h.scroll_pct + '%' : null].filter(Boolean);
+      li.appendChild(el('div', 'admin-hit-meta', bits.join(' · ')));
+
+      var det = el('details');
+      det.appendChild(el('summary', null, '자세히'));
+      var dl = el('dl');
+      [['주소', h.path], ['방문자 ID', h.visitor_id], ['세션 ID', h.session_id],
+       ['유입', h.referrer_host ? h.referrer_host + (h.referrer_path || '') : null], ['이전 페이지', h.prev_path],
+       ['UTM', [h.utm_source, h.utm_medium, h.utm_campaign].filter(Boolean).join(' / ') || null],
+       ['통신사', h.as_org], ['언어', h.language], ['시간대', h.timezone],
+       ['화면', h.screen_w ? h.screen_w + '×' + h.screen_h : null], ['창 크기', h.viewport_w ? h.viewport_w + '×' + h.viewport_h : null],
+       ['테마', h.color_scheme === 'dark' ? '다크' : h.color_scheme === 'light' ? '라이트' : null],
+       ['조회수 반영', h.page_type === 'post' ? (h.counted ? '예' : '아니요 (24시간 내 재방문)') : null]]
+        .forEach(function (kv) { if (kv[1] == null || kv[1] === '') return; dl.appendChild(el('dt', null, kv[0])); dl.appendChild(el('dd', null, String(kv[1]))); });
+      det.appendChild(dl);
+      li.appendChild(det);
+      logsList.appendChild(li);
+    });
+    if (!logsList.children.length) logsList.appendChild(el('li', 'admin-empty', '아직 방문 기록이 없어요.'));
+  }
+
+  function renderFocus() {
+    focusEl.innerHTML = '';
+    var label = hv.session ? '세션 ' + short(hv.session) : hv.visitor ? '방문자 ' + short(hv.visitor) : null;
+    focusEl.hidden = !label;
+    if (!label) return;
+    focusEl.appendChild(document.createTextNode(label + '만 보는 중'));
+    var x = el('button', null, '×'); x.type = 'button'; x.title = '필터 해제';
+    x.onclick = function () { hv.visitor = null; hv.session = null; reloadViews(); };
+    focusEl.appendChild(x);
+  }
+
+  function hitsQuery() {
+    var q = ['scope=' + hv.scope];
+    if (mineBox.checked) q.push('mine=1');
+    if (hv.visitor) q.push('visitor=' + encodeURIComponent(hv.visitor));
+    if (hv.session) q.push('session=' + encodeURIComponent(hv.session));
+    if (logsLast) q.push('before=' + logsLast);
+    return '/api/admin/hits?' + q.join('&');
+  }
+
+  function loadViews() {
+    viewsStatus.textContent = '';
+    var first = !logsLast;
+    return api(hitsQuery())
+      .then(function (d) {
+        if (first) {
+          logsList.innerHTML = '';
+          renderDaily(d.daily || []);
+          renderTops(d.topPages || [], d.topRefs || []);
+          document.getElementById('st-total').textContent = num(d.totalPostViews);
+          document.getElementById('admin-keep').textContent = '방문 기록은 ' + d.keepDays + '일 동안 보관돼요. 방문자는 브라우저에 저장된 무작위 ID, 세션은 30분 동안 활동이 없으면 새로 시작해요. 크롤러·자동화 브라우저·데이터센터 IP·1년 넘게 업데이트 안 된 데스크톱 브라우저(한국 시간대 제외)는 기록하지도, 조회수에 넣지도 않아요. 조회수는 같은 방문자 24시간에 한 번, 같은 IP 는 글마다 하루 3번까지만 세요.';
+          viewsBox.querySelectorAll('.admin-cleanup-note').forEach(function (x) { x.remove(); });
+          (d.cleanups || []).forEach(function (c) {
+            if (c.state !== 'done') return;
+            var n = el('p', 'admin-note admin-cleanup-note', '자동 정리 (' + fmt(c.done_at) + '): 크롤러·자동화로 보이는 지난 방문 기록 ' + num(c.hits) + '개를 지우고, 그 기록으로 올라간 글 조회수 ' + num(c.views) + '을 뺐어요.');
+            document.getElementById('admin-keep').after(n);
+          });
+        }
+        renderHits(d.hits || []);
+        if (d.hits && d.hits.length) logsLast = d.hits[d.hits.length - 1].id;
+        logsMore.hidden = !d.hits || d.hits.length < 100;
+        viewsLoaded = true;
+      })
+      .catch(function (e) {
+        if (e.status === 401 || e.status === 429) showLogin(e.message);
+        else viewsStatus.textContent = e.message;
+      });
+  }
+  function reloadViews() { logsLast = 0; renderFocus(); loadViews(); window.scrollTo({ top: viewsBox.offsetTop - 20, behavior: 'smooth' }); }
+  logsMore.onclick = loadViews;
+  mineBox.onchange = function () { logsLast = 0; loadViews(); };
+  viewsBox.querySelectorAll('[data-scope]').forEach(function (t) {
+    t.onclick = function () {
+      hv.scope = t.getAttribute('data-scope');
+      viewsBox.querySelectorAll('[data-scope]').forEach(function (x) { x.classList.toggle('is-active', x === t); });
+      logsLast = 0; loadViews();
+    };
+  });
+
+  document.querySelectorAll('.admin-section-tab').forEach(function (t) {
+    t.onclick = function () {
+      var sec = t.getAttribute('data-section');
+      document.querySelectorAll('.admin-section-tab').forEach(function (x) { x.classList.toggle('is-active', x === t); });
+      commentsBox.hidden = sec !== 'comments';
+      viewsBox.hidden = sec !== 'views';
+      if (sec === 'views' && !viewsLoaded) loadViews();
+    };
+  });
 
   if (token) load(); else showLogin('');
 })();

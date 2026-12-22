@@ -34,7 +34,7 @@ npm run preview    # http://localhost:8787 (댓글 API 포함, .dev.vars 에 ADM
 | `src/lib/jekyll-url.mjs` | Jekyll 퍼머링크/slug 규칙 재현 |
 | `src/plugins/rehype-rouge-like.mjs` | 코드 블록을 rouge 와 같은 클래스로 출력 (기존 monokai.css 그대로 사용) |
 | `worker/` | 댓글 API (Cloudflare Worker). `/api/*` 만 실행되고 나머지는 정적 파일 |
-| `migrations/` | D1 스키마 |
+| `migrations/` | D1 스키마. 모두 `IF NOT EXISTS` 이고 Worker 가 시작할 때 자동 적용 (`worker/schema.ts`). 새 파일을 추가하면 `schema.ts` 에 import 한 줄 추가 |
 | `src/pages/admin.astro` | 댓글 관리 페이지 `/admin/` |
 
 ## 처음 배포하기 (한 번만)
@@ -47,10 +47,9 @@ Node 22.23.4 이상이 필요합니다 (`.node-version`).
    npx wrangler login
    npx wrangler d1 create wookje-blog
    ```
-   출력된 `database_id` 를 `wrangler.toml` 에 넣고 커밋·푸시한 뒤:
-   ```sh
-   npm run db:migrate:remote
-   ```
+   출력된 `database_id` 를 `wrangler.toml` 에 넣고 커밋·푸시합니다.
+   테이블은 Worker 가 첫 API 요청 때 `migrations/*.sql` 로 스스로 만들기 때문에 마이그레이션 명령은 필요 없습니다
+   (`npm run db:migrate:remote` 를 따로 실행해도 문제없습니다).
 
 2. **Worker 만들고 GitHub 연결** — 대시보드 → Workers & Pages → Create application → Import a repository → 이 저장소
    - Project name: **`wookje-dance`** (`wrangler.toml` 의 `name` 과 같아야 함)
@@ -77,11 +76,26 @@ Node 22.23.4 이상이 필요합니다 (`.node-version`).
 6. **도메인** — Cloudflare 에 `wookje.dance` 사이트를 추가하고 네임서버를 옮긴 뒤,
    Worker → Settings → Domains & Routes → Add → Custom domain → `wookje.dance`.
 
+## 방문 기록
+
+모든 페이지가 열릴 때 `/api/hit` 으로 한 줄씩 기록하고 (`hits` 테이블, 90일 보관), `/admin/` → 방문 기록에서 봅니다.
+
+- 방문자: 브라우저 localStorage 의 무작위 ID / 세션: 30분 동안 활동이 없으면 새 ID
+- 페이지·제목·바로 전 페이지, 외부 유입 도메인과 경로(쿼리 제외), utm_*
+- Cloudflare 가 주는 국가·지역·도시·통신사, 기기·브라우저·OS, 언어·시간대·화면/창 크기·다크 모드
+- 떠날 때 머문 시간·스크롤 비율
+- IP 는 원본 대신 HMAC 값만 저장. 관리자 토큰이 있는 브라우저는 서버가 토큰을 확인해 "내 방문"으로 표시
+- 크롤러·헤드리스·자동화 브라우저, UTC 시간대, 클라우드·호스팅 회사 IP, 1년 넘게 업데이트 안 된 데스크톱 Chrome·Edge(Firefox 는 2년), Sec-CH-UA 헤더가 User-Agent 와 안 맞는 Chrome(한국 시간대 제외)은 기록도 조회수도 남기지 않음 (`isAutomated`)
+- 글 조회수(`post_views`)는 같은 방문자 24시간 1회, 같은 IP 는 글마다 24시간 3회까지. 90일 정리와 무관
+- 필터 도입 전에 쌓인 자동화 기록은 `worker/cleanup.ts` 가 한 번만 조금씩 지우고 그만큼 조회수를 뺌 (결과는 관리 페이지에 표시)
+
 ## 무료 한도
 
 - 블로그 페이지·이미지 등 정적 파일 요청은 무료·무제한 (Worker 코드가 실행되지 않음)
 - `/api/*` (댓글) 요청만 Workers 무료 한도(하루 10만 요청)에 들어갑니다
-- D1 무료: 하루 읽기 500만 행 / 쓰기 10만 행, 500MB
+- D1 무료: 하루 읽기 500만 행 / 쓰기 10만 행, 500MB (UTC 0시에 초기화)
+- 쓰기 한도를 다 쓰면 댓글까지 멈추므로, 방문 기록은 하루(UTC) 6,000건이 넘으면 기록·조회수 집계를 멈춤 (`DAILY_HIT_CAP`)
+- IP별 속도 제한(`[[ratelimits]]`, 무료): 방문 기록 1분 60번, 댓글 작성·삭제 시도 1분 10번. 댓글 비밀번호는 1시간 10번 틀리면 잠금
 
 ## 댓글 관리
 
