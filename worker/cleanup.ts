@@ -9,7 +9,10 @@
 import type { Env } from './lib';
 import { isAutomated } from './hits';
 
-export const CLEANUP_NAME = 'cleanup-automated-2026-12-21';
+// 판정 기준(isAutomated)을 넓히고 지난 기록에도 적용하려면 이름을 새로 바꾼다. 이름마다 한 번만 처음부터 훑는다.
+//   2026-12-21: 크롤러·헤드리스 UA, UTC 시간대, 클라우드·호스팅 IP
+//   2026-12-22: + 1년 넘은 데스크톱 Chrome·Edge, 2년 넘은 Firefox
+export const CLEANUP_NAME = 'cleanup-automated-2026-12-22';
 const NOW = `strftime('%Y-%m-%dT%H:%M:%SZ', 'now')`;
 const PAGE = 300;
 const LEASE_SECONDS = 60;
