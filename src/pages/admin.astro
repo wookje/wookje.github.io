@@ -556,7 +556,7 @@ body.admin-template #content.admin-page { margin-top: 40px; margin-bottom: 80px;
           renderDaily(d.daily || []);
           renderTops(d.topPages || [], d.topRefs || []);
           document.getElementById('st-total').textContent = num(d.totalPostViews);
-          document.getElementById('admin-keep').textContent = '방문 기록은 ' + d.keepDays + '일 동안 보관돼요. 방문자는 브라우저에 저장된 무작위 ID, 세션은 30분 동안 활동이 없으면 새로 시작해요. 크롤러·자동화 브라우저·데이터센터 IP(한국 시간대 제외)는 기록하지도, 조회수에 넣지도 않아요. 조회수는 같은 방문자 24시간에 한 번, 같은 IP 는 글마다 하루 3번까지만 세요.';
+          document.getElementById('admin-keep').textContent = '방문 기록은 ' + d.keepDays + '일 동안 보관돼요. 방문자는 브라우저에 저장된 무작위 ID, 세션은 30분 동안 활동이 없으면 새로 시작해요. 크롤러·자동화 브라우저·데이터센터 IP·1년 넘게 업데이트 안 된 데스크톱 브라우저(한국 시간대 제외)는 기록하지도, 조회수에 넣지도 않아요. 조회수는 같은 방문자 24시간에 한 번, 같은 IP 는 글마다 하루 3번까지만 세요.';
           viewsBox.querySelectorAll('.admin-cleanup-note').forEach(function (x) { x.remove(); });
           (d.cleanups || []).forEach(function (c) {
             if (c.state !== 'done') return;

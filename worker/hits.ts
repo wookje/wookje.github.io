@@ -16,17 +16,62 @@ const POST_PATH = /^\/\d{4}\/\d{2}\/\d{2}\/[^/]+\/$/;
 const DATACENTER_ORG = /amazon|aws|google (llc|cloud)|microsoft|azure|digitalocean|ovh|hetzner|linode|vultr|choopa|oracle|alibaba|aliyun|tencent|huawei cloud|contabo|leaseweb|m247|datacamp|scaleway|psychz|hostroyale|hostinger|ionos|hostwinds|colocrossing|quadranet|g-core|gcore|kamatera|servers\.com|packet host|equinix|upcloud|netcup|hivelocity|webnx|tzulo|sharktech|bytedance|byteplus|selectel|timeweb|fly\.io|render|vercel|heroku/i;
 const HEADLESS_UA = /HeadlessChrome|PhantomJS|Puppeteer|Playwright|Selenium|Electron|SlimerJS|Splash/i;
 
+const DESKTOP_UA = /Windows NT|Macintosh|X11; (Linux|CrOS)/;
+const MOBILE_UA = /Android|Mobile|iPhone|iPad/;
+
+/**
+ * 지금 날짜 기준으로 나와 있을 법한 최신 메이저 버전 (Chrome·Edge·Firefox 모두 약 4주마다 하나씩 올라간다).
+ * 기준: 2023-12 에 Chrome 120 / Firefox 121. 실제보다 살짝 낮게 잡히도록 한 달에 1씩만 센다.
+ */
+function expectedMajor(base: number, now = Date.now()): number {
+  return base + Math.floor((now - Date.UTC(2023, 11, 5)) / (30.5 * 86_400_000));
+}
+
+/**
+ * 데스크톱에서 1년 넘게 업데이트하지 않은 Chrome·Edge, 2년 넘은 Firefox 는 크롤러로 본다.
+ * (데스크톱 브라우저는 자동 업데이트돼서 사람이 이런 버전을 쓰는 일은 드물다. Firefox 는 회사용 ESR 을 감안해 여유를 더 둠.
+ *  휴대폰은 업데이트가 안 되는 옛 기기가 있어서 보지 않는다.)
+ */
+export function isStaleBrowser(ua: string, now = Date.now()): boolean {
+  if (!DESKTOP_UA.test(ua) || MOBILE_UA.test(ua)) return false;
+  const ff = ua.match(/Firefox\/(\d+)/);
+  if (ff) return Number(ff[1]) < expectedMajor(121, now) - 24;
+  const cr = ua.match(/(?:Edg|Chrome)\/(\d+)/);
+  if (cr) return Number(cr[1]) < expectedMajor(120, now) - 12;
+  return false;
+}
+
+/**
+ * Chrome 계열 데스크톱 브라우저는 요청마다 Sec-CH-UA 헤더로 자기 버전을 함께 보낸다.
+ * User-Agent 만 Chrome 인 척 바꾼 크롤러는 이 헤더가 없거나, 버전이 다르거나, HeadlessChrome 이라고 적혀 있다.
+ * hints 가 undefined 면 (예전 기록 정리처럼) 헤더를 모르는 경우라 보지 않는다.
+ */
+export function hintsMismatch(ua: string, hints: string | null | undefined): boolean {
+  if (hints === undefined) return false;
+  if (!DESKTOP_UA.test(ua) || MOBILE_UA.test(ua) || /Firefox\//.test(ua)) return false;
+  const m = ua.match(/Chrome\/(\d+)/);
+  if (!m || Number(m[1]) < 90) return false; // 옛 Chrome 은 이 헤더를 보내지 않음 (오래된 건 isStaleBrowser 가 잡음)
+  if (!hints) return true;
+  if (/Headless/i.test(hints)) return true;
+  const v = hints.match(/"Chromium";v="(\d+)"/);
+  return !!v && Math.abs(Number(v[1]) - Number(m[1])) > 1;
+}
+
 /**
  * 크롤러·자동화 브라우저로 보이면 true → 기록도, 조회수도 남기지 않는다.
- * 한국 시간대(Asia/Seoul) 브라우저는 데이터센터·VPN IP 라도 사람으로 본다.
+ * 한국 시간대(Asia/Seoul) 브라우저는 데이터센터·VPN IP 나 옛 브라우저라도 사람으로 본다.
+ * hints: Sec-CH-UA 헤더 값 (모르면 undefined)
  */
-export function isAutomated(ua: string, input: Record<string, unknown>, asOrg: unknown): boolean {
+export function isAutomated(ua: string, input: Record<string, unknown>, asOrg: unknown, hints?: string | null): boolean {
   if (!ua || BOT_UA.test(ua) || HEADLESS_UA.test(ua)) return true;
   if (input.wd === true) return true; // navigator.webdriver
+  if (hints !== undefined && hints && /Headless/i.test(hints)) return true;
   const tz = typeof input.tz === 'string' ? input.tz : '';
   if (tz === 'Asia/Seoul') return false;
   if (!tz || /^(UTC|Etc\/.*|GMT)$/i.test(tz)) return true; // 서버 기본 시간대
   if (typeof asOrg === 'string' && DATACENTER_ORG.test(asOrg)) return true;
+  if (isStaleBrowser(ua)) return true; // 주거용 프록시를 쓰는 크롤러가 흔히 쓰는 오래된 UA
+  if (hintsMismatch(ua, hints)) return true;
   return false;
 }
 
@@ -142,7 +187,7 @@ export async function handleHit(request: Request, env: Env, ctx: ExecutionContex
   const ua = request.headers.get('User-Agent') ?? '';
   const cf = ((request as unknown as { cf?: Record<string, unknown> }).cf ?? {}) as Record<string, unknown>;
   // 예전 글 페이지가 보내는 요청(legacy)은 시간대 정보가 없어서 UA 로만 판단
-  const isBot = legacy ? (!ua || BOT_UA.test(ua) || HEADLESS_UA.test(ua)) : isAutomated(ua, input, cf.asOrganization);
+  const isBot = legacy ? (!ua || BOT_UA.test(ua) || HEADLESS_UA.test(ua)) : isAutomated(ua, input, cf.asOrganization, request.headers.get('Sec-CH-UA'));
   const skip = isBot || await overDailyCap(env);
   const ipHash = await hmac(env.HASH_PEPPER ?? '', `ip:${ip}`);
   const visitorId = id(input.vid);
